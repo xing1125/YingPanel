@@ -2,8 +2,8 @@ import fs from 'fs'
 import path from 'path'
 import crypto from 'crypto'
 import Database from 'better-sqlite3'
-import {autowired, Service} from '#guoba.framework'
-import {_paths} from '#guoba.platform'
+import {autowired, Service} from '#ying.framework'
+import {_paths} from '#ying.platform'
 
 /**
  * 数据健康与备份服务

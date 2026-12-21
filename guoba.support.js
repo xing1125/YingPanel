@@ -1,6 +1,6 @@
 import path from 'path'
 import lodash from 'lodash'
-import { _paths, cfg } from '#guoba.platform'
+import { _paths, cfg } from '#ying.platform'
 
 // 支持荧后台
 export function supportGuoba () {

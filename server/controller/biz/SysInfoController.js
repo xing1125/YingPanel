@@ -1,5 +1,5 @@
-import { autowired, Result } from '#guoba.framework'
-import { ApiController } from '#guoba.platform'
+import { autowired, Result } from '#ying.framework'
+import { ApiController } from '#ying.platform'
 
 /**
  * 系统信息接口（/api/admin/sysinfo）
@@ -11,8 +11,8 @@ export default class SysInfoController extends ApiController {
 
   sysInfoService = autowired('sysInfoService')
 
-  constructor(guobaApp) {
-    super('/admin/sysinfo', guobaApp)
+  constructor(yingApp) {
+    super('/admin/sysinfo', yingApp)
   }
 
   registerRouters() {

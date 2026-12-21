@@ -1,0 +1,102 @@
+/* ============================================================
+   记忆体检页 · 下方区块卡片化（2026-12-02）
+   用户要求：记忆流 / 她刷了啥 等全部做成卡片式模块化 + 视觉化。
+   纯 CSS 外观改造：不碰 DOM / 事件 / Vue VNode。
+   原列表是单列 grid + 底部分隔线，这里改成多列独立卡。
+   ============================================================ */
+
+/* ── 区块卡统一微调（原生已是 .mt-card，这里只加强层次） ── */
+.mt-root .mt-card[data-v-aae64c34] {
+  border-radius: var(--ui-r-m, 12px);
+  padding: 16px 18px;
+}
+.mt-root .mt-card__hd[data-v-aae64c34] {
+  padding-bottom: 10px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--ui-line);
+}
+
+/* ══ 她刷了啥（视频）：3 列独立卡 ══ */
+.mt-root .mt-watch__list[data-v-aae64c34] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.mt-root .mt-watch__row[data-v-aae64c34] {
+  grid-template-columns: 26px minmax(0, 1fr);
+  gap: 10px;
+  padding: 13px 14px;
+  border: 1px solid var(--ui-line);
+  border-bottom: 1px solid var(--ui-line);   /* 覆盖原生 bottom-0 */
+  border-radius: var(--ui-r-s, 8px);
+  background: var(--ui-card);
+  transition: border-color .15s ease, transform .15s ease, box-shadow .15s ease;
+}
+.mt-root .mt-watch__row[data-v-aae64c34]:last-child { border-bottom: 1px solid var(--ui-line); }
+.mt-root .mt-watch__row[data-v-aae64c34]:hover {
+  border-color: color-mix(in srgb, var(--ui-accent) 40%, var(--ui-line));
+  transform: translateY(-1px);
+  box-shadow: 0 2px 10px rgb(24 50 71 / .06);
+}
+/* 序号做成小徽标 */
+.mt-root .mt-watch__ix[data-v-aae64c34] {
+  align-self: start;
+  font-weight: 600; color: var(--ui-accent);
+  background: color-mix(in srgb, var(--ui-accent) 8%, var(--ui-card));
+  border-radius: 5px; padding: 2px 5px; text-align: center;
+}
+
+/* 口味条：横向占比可视化（原生 flex 文字，这里只给容器一点卡片感） */
+.mt-root .mt-watch__taste[data-v-aae64c34] {
+  background: color-mix(in srgb, var(--ui-accent) 4%, var(--ui-card));
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-r-s, 8px);
+  padding: 12px 14px; margin-bottom: 12px;
+}
+
+/* ══ 记忆流：2 列独立卡（保留点击打开证据抽屉） ══ */
+.mt-root .mt-flow__list[data-v-aae64c34] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.mt-root .mt-flow__row[data-v-aae64c34] {
+  grid-template-columns: 66px 14px minmax(0, 1fr);
+  gap: 9px;
+  padding: 11px 13px;
+  border: 1px solid var(--ui-line);
+  border-bottom: 1px solid var(--ui-line);
+  border-radius: var(--ui-r-s, 8px);
+  background: var(--ui-card);
+}
+.mt-root .mt-flow__row[data-v-aae64c34]:last-child { border-bottom: 1px solid var(--ui-line); }
+.mt-root .mt-flow__row[data-v-aae64c34]:hover {
+  background: color-mix(in srgb, var(--ui-accent) 5%, var(--ui-card));
+  border-color: color-mix(in srgb, var(--ui-accent) 35%, var(--ui-line));
+}
+
+/* ── 记忆生长：给数字区加卡片感 ── */
+.mt-root .mt-grow__body[data-v-aae64c34] > * {
+  background: color-mix(in srgb, var(--ui-accent) 4%, var(--ui-card));
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-r-s, 8px);
+  padding: 12px 14px;
+}
+
+/* ── 卡片内文字可读性：原组件 10-11px 在 1080p 截图吃力，统一提到 12px ── */
+.mt-root .mt-watch__ix[data-v-aae64c34],
+.mt-root .mt-watch__src[data-v-aae64c34],
+.mt-root .mt-watch__day[data-v-aae64c34],
+.mt-root .mt-flow__tm[data-v-aae64c34],
+.mt-root .mt-flow__who[data-v-aae64c34],
+.mt-root .mt-flow__keep span[data-v-aae64c34] {
+  font-size: 12px;
+  color: var(--ui-dim, #5a6f92);
+}
+.mt-root .mt-watch__why-k[data-v-aae64c34],
+.mt-root .mt-flow__cat[data-v-aae64c34] {
+  font-size: 11px;
+}
+
+@media (max-width: 1400px) {
+  .mt-root .mt-watch__list[data-v-aae64c34] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mt-root .mt-flow__list[data-v-aae64c34] { grid-template-columns: minmax(0, 1fr); }
+}

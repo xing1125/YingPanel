@@ -1,7 +1,7 @@
 import fs from 'fs'
 import path from 'path'
 import lodash from 'lodash'
-import {_paths} from '#guoba.platform'
+import {_paths} from '#ying.platform'
 
 let v2Apps = []
 
@@ -32,11 +32,11 @@ export async function loadV2Apps() {
         count++
       }
     } catch (error) {
-      logger.error(`[Guoba] 载入V2插件报错：${fileName}`)
+      logger.error(`[荧] 载入V2插件报错：${fileName}`)
       console.error(error)
     }
   }
-  logger.info(`[Guoba] 成功载入了${count}个V2插件`)
+  logger.info(`[荧] 成功载入了${count}个V2插件`)
   v2Apps = lodash.orderBy(v2Apps, ['priority'], ['asc'])
 }
 

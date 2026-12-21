@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import {autowired, Service} from '#guoba.framework'
-import {_paths} from '#guoba.platform'
+import {autowired, Service} from '#ying.framework'
+import {_paths} from '#ying.platform'
 
 /**
  * 工作区文件管理服务

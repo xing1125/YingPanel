@@ -2,10 +2,10 @@ import fs from 'fs'
 import path from 'path'
 import lodash from 'lodash'
 import moment from 'moment'
-import {_paths} from '#guoba.platform'
-import {moveFile} from "#guoba.utils";
+import {_paths} from '#ying.platform'
+import {moveFile} from "#ying.utils";
 
-const {GID} = Guoba.createImport(import.meta.url)
+const {GID} = Ying.createImport(import.meta.url)
 
 /** @type {IMiaoPluginService} */
 const IMiaoPluginService = await GID('./IMiaoPluginService.js')

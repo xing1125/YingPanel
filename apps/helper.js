@@ -1,8 +1,8 @@
 import path from 'path'
-import {cfg, _paths} from "#guoba.platform";
-import {sendToMaster} from '#guoba.utils'
+import {cfg, _paths} from "#ying.platform";
+import {sendToMaster} from '#ying.utils'
 
-export class GuobaHelp extends plugin {
+export class YingHelp extends plugin {
 
   constructor(e) {
     super({
@@ -12,14 +12,14 @@ export class GuobaHelp extends plugin {
       priority: 100,
       rule: [
         {
-          // 「锅巴」旧名保留兼容
-          reg: '^#?(荧后台|锅巴)(帮助|菜单|说明|功能|指令|命令|使用说明|help)$',
+          // 「荧」旧名保留兼容
+          reg: '^#?(荧后台|荧)(帮助|菜单|说明|功能|指令|命令|使用说明|help)$',
           fnc: 'getHelp',
           permission: 'master',
         },
         // 可通过`#荧后台重启`重载`guoba.support.js`
         {
-          reg: '^#?(荧后台|锅巴)重启$',
+          reg: '^#?(荧后台|荧)重启$',
           fnc: 'restart',
           permission: 'master',
         },
@@ -52,15 +52,17 @@ export class GuobaHelp extends plugin {
   }
 
   async restart() {
-    if (Guoba && Guoba.reload) {
-      await Guoba.reload()
+    if (Ying && Ying.reload) {
+      const r = await Ying.reload()
+      // 共享端口模式下 reload 会拦截：热重载会关掉 Bot 主 server，必须完整重启
+      if (r && r.shared) return this.e.reply('当前为共享端口模式，不支持热重载。请重启 Bot 使改动生效')
       return this.e.reply('荧后台重启成功~')
     } else {
       return this.e.reply('奇怪，服务似乎并没有启动……')
     }
   }
 
-  // 首次安装锅巴时的引导
+  // 首次安装荧时的引导
   async firstGuide() {
     if (!cfg.get('base.guide')) {
       return

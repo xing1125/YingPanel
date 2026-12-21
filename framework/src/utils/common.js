@@ -46,7 +46,7 @@ export async function loadClass(filePath, clazz, onlyDefault = false) {
       }
     }
   } catch (e) {
-    logger.error(`[Guoba] loadClasses error: ${chalk.red(path.basename(filePath))}`, e)
+    logger.error(`[荧] loadClasses error: ${chalk.red(path.basename(filePath))}`, e)
   }
   if (onlyDefault) {
     return null

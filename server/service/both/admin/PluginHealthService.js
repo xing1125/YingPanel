@@ -1,5 +1,5 @@
-import {Service} from '#guoba.framework'
-import {_paths} from '#guoba.platform'
+import {Service} from '#ying.framework'
+import {_paths} from '#ying.platform'
 import path from 'node:path'
 import fs from 'node:fs'
 import {pathToFileURL} from 'node:url'
@@ -27,6 +27,10 @@ export class PluginHealthService extends Service {
     /** 目录大小缓存（字节），10 分钟 */
     this._sizeCache = new Map()
     this._sizeAt = new Map()
+    /** 全列表缓存：插件健康页每次打开都会请求，21 个插件 12GB+ 的体积扫描不能每次都来一遍 */
+    this._listCache = null
+    this._listAt = 0
+    this._scannedAt = null
     /** 非插件目录（Yunzai 官方约定目录，不参与健康判定） */
     this._skip = new Set(['adapter', 'adapter-guoba', 'example', 'other', 'system', 'temp', '_plugins_backup'])
   }
@@ -86,8 +90,22 @@ export class PluginHealthService extends Service {
 
   /**
    * 全量插件健康列表
+   *
+   * 返回 {rows, scannedAt, cached}：
+   *   · 默认 5 分钟内直接回缓存（页面打开再频繁也不会反复扫 12GB 磁盘）
+   *   · force=true（前端「重新扫描」按钮）清掉大小缓存重扫一遍
+   *   · scannedAt 让前端能显示「数据采集于 xx:xx」，不至于把旧数据当实时
    */
-  async list() {
+  async list(force = false) {
+    const now = Date.now()
+    if (!force && this._listCache && now - this._listAt < LIST_TTL) {
+      return {rows: this._listCache, scannedAt: this._scannedAt, cached: true}
+    }
+    if (force) {
+      // 重新扫描 = 连大小缓存一起作废，否则 12GB 的体积永远不更新
+      this._sizeCache.clear()
+      this._sizeAt.clear()
+    }
     const loaded = await this._loadedSet()
     let dirs = []
     try {
@@ -124,8 +142,14 @@ export class PluginHealthService extends Service {
       })
     }
     out.sort((a, b) => Number(b.loaded) - Number(a.loaded) || b.dataBytes - a.dataBytes)
-    return out
+    this._listCache = out
+    this._listAt = now
+    this._scannedAt = new Date(now).toISOString()
+    return {rows: out, scannedAt: this._scannedAt, cached: false}
   }
 }
+
+/** 全列表缓存时长（毫秒）：5 分钟 */
+const LIST_TTL = 5 * 60 * 1000
 
 export default PluginHealthService

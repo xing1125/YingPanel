@@ -1,13 +1,13 @@
-import {autowired, Result} from '#guoba.framework'
-import {ApiController} from '#guoba.platform'
+import {autowired, Result} from '#ying.framework'
+import {ApiController} from '#ying.platform'
 
 export default class ConfigController extends ApiController {
 
   configService = autowired('configServiceImpl')
   dbService = autowired('dbService')
 
-  constructor(guobaApp) {
-    super('/config', guobaApp)
+  constructor(yingApp) {
+    super('/config', yingApp)
     this._hits = new Map()
   }
 

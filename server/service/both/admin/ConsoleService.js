@@ -1,4 +1,4 @@
-import {autowired, Service} from '#guoba.framework'
+import {autowired, Service} from '#ying.framework'
 import path from 'node:path'
 import {pathToFileURL} from 'node:url'
 
@@ -81,6 +81,35 @@ export class ConsoleService extends Service {
       friendCount: bot?.fl ? bot.fl.size : 0,
       selfId,
       master: this._masterQQ(selfId),
+      // 顶部身份条：头像/昵称/适配器/在线时长（面板自己也能在缺失时降级）
+      bot: this._botProfile(selfId),
+      readAt: Date.now(),
+    }
+  }
+
+  /**
+   * 单个 bot 的运行时资料。
+   * Bot.bots[uin] 与 Bot[uin] 在不同版本里只有一个挂着 info/version/stat，取先命中的那个。
+   * 头像只放行 http(s) 短地址：base64 会把这个高频接口撑爆。
+   */
+  _botProfile(uin) {
+    const Bot = this.bot
+    if (!Bot || !uin) return null
+    const b = [Bot.bots?.[uin], Bot[uin]].find((x) => x && (x.info || x.version || x.stat))
+    if (!b) return null
+    const info = b.info ?? {}
+    const ver = b.version ?? {}
+    // start_time 单位不统一：秒级（1.7e9）要换算，毫秒级（1.7e12）原样用
+    const start = Number(b.stat?.start_time) || 0
+    const since = start && start < 1e11 ? start * 1000 : start
+    const avatar = String(info['wx.avatar'] || info.avatar || '')
+    return {
+      name: String(info.user_name || info.nickname || ''),
+      avatar: /^https?:\/\//i.test(avatar) && avatar.length <= 512 ? avatar : '',
+      adapter: String(ver.name || ver.impl || ''),
+      version: String(ver.version || ''),
+      onlineSince: since,
+      uptimeMs: since ? Math.max(0, Date.now() - since) : 0,
     }
   }
 

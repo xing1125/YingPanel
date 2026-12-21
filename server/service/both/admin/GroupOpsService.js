@@ -1,6 +1,4 @@
-import fs from 'node:fs'
-import path from 'node:path'
-import {autowired, Service} from '#guoba.framework'
+import {autowired, Service} from '#ying.framework'
 
 /**
  * 群操作服务（写操作 · 自用精简版）
@@ -203,7 +201,7 @@ export class GroupOpsService extends Service {
         at: new Date().toISOString(),
         action,
         detail,
-        by: 'guoba-console',
+        by: 'ying-console',
       })
       await client.sendCommand(['RPUSH', 'Yz:GMx:opsLog', entry])
       await client.sendCommand(['LTRIM', 'Yz:GMx:opsLog', '-200', '-1'])
@@ -231,44 +229,15 @@ export class GroupOpsService extends Service {
 
   /* --------------------------- AI 分群开关 --------------------------- */
 
-  /** YingAI 分群配置目录（data/groups/<gid>.json，enabled 字段） */
-  _yingGroupsDir() {
-    return path.resolve(process.cwd(), 'plugins', 'YingAI', 'data', 'groups')
-  }
-
-  _readYingEnabled(gid) {
-    try {
-      const p = path.join(this._yingGroupsDir(), `${gid}.json`)
-      if (!fs.existsSync(p)) return true // 默认开启
-      const j = JSON.parse(fs.readFileSync(p, 'utf8'))
-      return j?.enabled !== false
-    } catch {
-      return true
-    }
-  }
-
-  _writeYingEnabled(gid, enabled) {
-    const dir = this._yingGroupsDir()
-    fs.mkdirSync(dir, {recursive: true})
-    const p = path.join(dir, `${gid}.json`)
-    let cfg = {}
-    try {
-      if (fs.existsSync(p)) cfg = JSON.parse(fs.readFileSync(p, 'utf8')) || {}
-    } catch {
-      cfg = {}
-    }
-    cfg.enabled = !!enabled
-    fs.writeFileSync(p, JSON.stringify(cfg, null, 2), 'utf8')
-  }
-
   /**
    * 批量查 AI 开关状态
-   * @returns {{ying: Record<gid,boolean>, gm: Record<gid,boolean>}} true=开启
+   * 只剩群管拓展一个口径（原先的荧分群配置随插件下线一起移除，
+   * 荧的准入在 lumi 的 gate.groups 里，面板「荧」页维护）。
+   * @returns {{gm: Record<gid,boolean>}} true=开启
    */
   async getAISwitches(gids) {
     const client = this.redis
     const list = [...new Set((gids || []).map((g) => this._normGid(g)))].slice(0, 300)
-    const ying = {}
     const gm = {}
     let gmOff = new Set()
     try {
@@ -277,35 +246,28 @@ export class GroupOpsService extends Service {
     } catch {
       /* 名单读不到则全部视为开启 */
     }
-    for (const gid of list) {
-      ying[gid] = this._readYingEnabled(gid)
-      gm[gid] = !gmOff.has(gid)
-    }
-    return {ying, gm}
+    for (const gid of list) gm[gid] = !gmOff.has(gid)
+    return {gm}
   }
 
   /**
    * 批量设置 AI 分群开关
-   * @param {'ying'|'gm'} scope ying=荧(YingAI) gm=群管拓展AI
+   * @param {'gm'} scope gm=群管拓展 AI
    * @param {string[]} gids
    * @param {boolean} off true=关闭该群 AI
    */
   async setAISwitch(scope, gids, off) {
     const client = this.redis
     if (!client) throw new Error('Redis 未就绪')
-    if (!['ying', 'gm'].includes(scope)) throw new Error(`不支持的范围：${scope}`)
+    if (scope !== 'gm') throw new Error(`不支持的范围：${scope}（只有群管拓展 AI 可切换）`)
     const list = [...new Set((gids || []).map((g) => this._normGid(g)))]
     if (!list.length) throw new Error('未指定群号')
     if (list.length > 200) throw new Error('单次最多操作 200 个群')
 
+    const key = 'Yz:GMx:aiOff'
     for (const gid of list) {
-      if (scope === 'ying') {
-        this._writeYingEnabled(gid, !off)
-      } else {
-        const key = 'Yz:GMx:aiOff'
-        if (off) await client.sendCommand(['SADD', key, gid])
-        else await client.sendCommand(['SREM', key, gid])
-      }
+      if (off) await client.sendCommand(['SADD', key, gid])
+      else await client.sendCommand(['SREM', key, gid])
     }
     await this._log({action: `ai:${scope}:${off ? 'off' : 'on'}`, detail: {gids: list}})
     return {scope, off, changed: list.length}

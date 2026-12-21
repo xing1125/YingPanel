@@ -3,11 +3,11 @@
  */
 export default class Controller {
   /**
-   * @param {GuobaApplication} guobaApp
+   * @param {YingApplication} yingApp
    */
-  constructor(guobaApp) {
-    this.guobaApp = guobaApp
-    this.app = this.guobaApp.app
+  constructor(yingApp) {
+    this.yingApp = yingApp
+    this.app = this.yingApp.app
     this.created()
   }
 

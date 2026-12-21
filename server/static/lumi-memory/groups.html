@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>群记忆 · 荧</title>
+<link rel="stylesheet" href="/guoba/lumi-memory/theme.css">
+<style>
+  .g-digest { font-size: 12.5px; color: var(--sub); line-height: 1.6; background: var(--panel-2); border-radius: var(--r-sm); padding: 8px 10px; margin-top: 10px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .g-nums { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .g-num { font-size: 12px; color: var(--sub); background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px; }
+  .g-num b { color: var(--ink); font-family: var(--mono); }
+</style>
+<script src="/guoba/lumi-memory/theme-sync.js" defer></script>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <div class="kicker">Group Memory · 群记忆</div>
+      <h1>每个群，她到底记得多少</h1>
+      <div class="sub" id="sub">读取中…</div>
+    </div>
+    <div class="head-actions"><button class="btn" onclick="load()">刷新</button></div>
+  </div>
+
+  <div class="stats" id="stats"></div>
+
+  <div class="toolbar">
+    <div class="search"><input id="q" type="search" placeholder="搜索群名 / 群 ID…" oninput="render()"></div>
+    <div class="filter" id="gapFilter"></div>
+    <select class="input" id="sort" onchange="render()" style="width:auto;flex:0 0 auto">
+      <option value="last">按最近活跃</option>
+      <option value="raw">按原话数</option>
+      <option value="digest">按摘要天数</option>
+    </select>
+    <span class="result-count" id="count"></span>
+  </div>
+
+  <div class="grid wide" id="grid"><div class="empty"><div class="big">读取中…</div></div></div>
+</div>
+<script>
+const $ = (id) => document.getElementById(id)
+const TOKEN_KEY = 'LUMI__TOKEN__PLAIN'
+const GAP_TEXT = { no_raw: '没有原话', no_digest: '没有日摘要', stale_7d: '7 天没动静', no_speaker: '没有发言人' }
+let GROUPS = []
+let GAP = 'all'
+
+function fmt (t) {
+  if (!t) return '—'
+  const d = new Date(Number(t)); const p = (n) => String(n).padStart(2, '0')
+  return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
+}
+function el (tag, cls, text) {
+  const n = document.createElement(tag)
+  if (cls) n.className = cls
+  if (text != null) n.textContent = text
+  return n
+}
+function stat (v, l, cls, pct) {
+  const s = el('div', 'stat' + (cls ? ' ' + cls : ''))
+  s.append(el('div', 'v', String(v)), el('div', 'l', l))
+  if (pct != null) { const bar = el('div', 'bar'); const fill = el('i'); fill.style.width = Math.max(0, Math.min(100, pct)) + '%'; bar.append(fill); s.append(bar) }
+  return s
+}
+
+async function load () {
+  const grid = $('grid')
+  grid.innerHTML = '<div class="empty"><div class="big">读取中…</div></div>'
+  try {
+    const token = localStorage.getItem(TOKEN_KEY) || ''
+    const res = await fetch('/guoba/api/admin/lumi/memory/groups', {
+      credentials: 'same-origin', cache: 'no-store',
+      headers: token ? { 'guoba-access-token': token } : {}
+    })
+    const json = await res.json().catch(() => ({}))
+    if (!res.ok || json.ok !== true) throw new Error(json.error || json.message || `HTTP ${res.status}`)
+    const d = json.result || json.data || {}
+    GROUPS = Array.isArray(d.groups) ? d.groups : []
+    renderAll(d.summary || {})
+  } catch (e) {
+    grid.innerHTML = ''
+    const x = el('div', 'empty err')
+    x.append(el('div', 'big', '读取失败'), el('div', 'small', e.message || String(e)))
+    grid.append(x)
+  }
+}
+
+function renderAll (s) {
+  $('sub').textContent = `${s.total || 0} 个群 · ${s.withRaw || 0} 个有原话 · ${s.withDigest || 0} 个有摘要 · ${s.gaps || 0} 个有缺口`
+  const stats = $('stats'); stats.innerHTML = ''
+  const gTotal = s.total || 0
+  const ratio = (n) => gTotal > 0 ? (n / gTotal * 100) : null
+  stats.append(stat(gTotal, '群数量', 'accent'))
+  stats.append(stat(s.withRaw || 0, '有原话', '', ratio(s.withRaw || 0)))
+  stats.append(stat(s.withDigest || 0, '有日摘要', 'ok', ratio(s.withDigest || 0)))
+  stats.append(stat(s.gaps || 0, '有缺口', 'warn', ratio(s.gaps || 0)))
+
+  const f = $('gapFilter'); f.innerHTML = ''
+  const mk = (key, label) => {
+    const c = el('button', 'chip' + (GAP === key ? ' on' : ''), label)
+    c.onclick = () => { GAP = key; renderAll(s) }
+    f.append(c)
+  }
+  mk('all', `全部 ${GROUPS.length}`)
+  mk('gaps', `有缺口 ${GROUPS.filter((g) => (g.gaps || []).length).length}`)
+  mk('ok', `完整 ${GROUPS.filter((g) => !(g.gaps || []).length).length}`)
+  render()
+}
+
+function render () {
+  const q = $('q').value.trim().toLowerCase()
+  const sort = $('sort').value
+  let rows = GROUPS.filter((g) => GAP === 'all' || (GAP === 'gaps' ? (g.gaps || []).length > 0 : !(g.gaps || []).length))
+  if (q) rows = rows.filter((g) => [g.name, g.peer].join(' ').toLowerCase().includes(q))
+  rows = rows.slice().sort((a, b) => {
+    if (sort === 'raw') return (b.rawMessages || 0) - (a.rawMessages || 0)
+    if (sort === 'digest') return (b.digestDays || 0) - (a.digestDays || 0)
+    return (b.lastAt || 0) - (a.lastAt || 0)
+  })
+  $('count').textContent = `显示 ${rows.length} / ${GROUPS.length}`
+  const grid = $('grid'); grid.innerHTML = ''
+  if (!rows.length) {
+    const e = el('div', 'empty')
+    e.append(el('div', 'big', q ? '没有匹配的群' : '这里还没有群'),
+      el('div', 'small', q ? '换个关键词，或清除筛选。' : '群聊被她管理后会在这里出现。'))
+    grid.append(e); return
+  }
+  for (const g of rows) {
+    const card = el('div', 'card')
+    const head = el('div', 'card-head')
+    const nw = el('div', 'stack')
+    nw.append(el('div', 'nm', g.name || g.peer), el('div', 'id', g.peer || ''))
+    head.append(nw, el('div', 'id nowrap', fmt(g.lastAt)))
+    card.append(head)
+
+    const nums = el('div', 'g-nums')
+    const add = (label, value) => {
+      const n = el('span', 'g-num')
+      n.append(document.createTextNode(label + ' '), el('b', '', String(value)))
+      nums.append(n)
+    }
+    add('原话', g.rawMessages || 0)
+    add('发言人', g.speakers || 0)
+    add('摘要', (g.digestDays || 0) + ' 天')
+    if (g.historyMessages) add('旧历史', g.historyMessages)
+    card.append(nums)
+
+    if ((g.top || []).length) {
+      const tags = el('div', 'tags')
+      for (const p of g.top) tags.append(el('span', 'tag muted', `${p.name} ${p.n}`))
+      card.append(tags)
+    }
+    if (g.lastDigestText) card.append(el('div', 'g-digest', `最近摘要 ${g.lastDigestLabel || ''}：${g.lastDigestText}`))
+    if ((g.gaps || []).length) {
+      const tags = el('div', 'tags')
+      for (const code of g.gaps) {
+        tags.append(el('span', 'tag ' + (code === 'no_raw' || code === 'no_digest' ? 'bad' : 'warn'), GAP_TEXT[code] || code))
+      }
+      card.append(tags)
+    }
+    grid.append(card)
+  }
+}
+load()
+</script>
+</body>
+</html>

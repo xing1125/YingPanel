@@ -1,7 +1,7 @@
 /**
  * BackupService 离线单测（不依赖 Bot 进程 / HTTP 接口）
  *
- * 做法：把服务源码里的 #guoba.* 别名与 better-sqlite3 路径改写成本地桩，
+ * 做法：把服务源码里的 #ying.* 别名与 better-sqlite3 路径改写成本地桩，
  * 然后在一个临时 data 目录里跑完整流程（health → create → list → prune → restore）。
  * 全程只碰 _dev/dbtest 下的副本，不动真实库。
  *
@@ -28,11 +28,11 @@ const ok = (n, c, e = '') => {
 let src = fs.readFileSync(SRC, 'utf8');
 src = src
   .replace(/import Database from 'better-sqlite3'/, `import Database from ${JSON.stringify('file:///' + path.join(__dirname, '..', 'node_modules', 'better-sqlite3', 'lib', 'index.js').replace(/\\/g, '/'))}`)
-  .replace(/import \{autowired, Service\} from '#guoba\.framework'/, `
+  .replace(/import \{autowired, Service\} from '#ying\.framework'/, `
     const autowired = () => null;
     class Service { constructor(app) { this.app = app; } }
   `)
-  .replace(/import \{_paths\} from '#guoba\.platform'/, `const _paths = { data: ${JSON.stringify(path.join(TEMP, 'data'))} }`);
+  .replace(/import \{_paths\} from '#ying\.platform'/, `const _paths = { data: ${JSON.stringify(path.join(TEMP, 'data'))} }`);
 
 const tmpFile = path.join(TEMP, 'BackupService.local.mjs');
 fs.writeFileSync(tmpFile, src, 'utf8');

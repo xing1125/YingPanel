@@ -5,7 +5,7 @@ import { promisify } from 'node:util'
 const execFileAsync = promisify(execFile)
 
 /**
- * 系统信息数据层（纯逻辑，不依赖锅巴框架，可独立运行/探针验证）
+ * 系统信息数据层（纯逻辑，不依赖荧框架，可独立运行/探针验证）
  *
  * 采集分两档：
  *  - fast（2s 缓存）：Node os 模块即可拿到 —— OS/内核/运行时长/CPU 占用/内存/本机 IP/运行时

@@ -1,0 +1,533 @@
+/* ============================================================
+   LUMI Memory Console — shared design system
+   Mainstream modern admin style: neutral slate, restrained blue
+   accent, symmetric fluid grid, full-width usage, clear hierarchy.
+   All memory pages link this file for a single consistent language.
+   ============================================================ */
+
+/* 导航系统统一 token 与反馈（chip / iframe 淡入 / 焦点环），与父页面共用一份语言 */
+@import url('/guoba/lumi-memory/nav-system.css');
+
+:root {
+  /* surfaces — neutral slate, slightly cool */
+  --bg: #f1f4f8;
+  --panel: #ffffff;
+  --panel-2: #f7f9fc;
+  --panel-hover: #f4f8fe;
+  --line: #e3e9f0;
+  --line-strong: #d3dce7;
+
+  /* ink */
+  --ink: #1b2733;
+  --ink-2: #3d4d5e;
+  --sub: #66788b;
+  --mute: #93a3b4;
+
+  /* accents */
+  --accent: #2f6feb;
+  --accent-soft: #eaf1ff;
+  --accent-ink: #1d4fc4;
+  --ok: #12946a;
+  --ok-soft: #e6f6f0;
+  --warn: #c77716;
+  --warn-soft: #fdf2e2;
+  --bad: #d04648;
+  --bad-soft: #fdecec;
+
+  /* geometry */
+  --r-lg: 14px;
+  --r-md: 10px;
+  --r-sm: 7px;
+  --shadow: 0 1px 2px rgba(24, 50, 71, .04), 0 4px 14px rgba(24, 50, 71, .04);
+  --shadow-hover: 0 2px 6px rgba(24, 50, 71, .07), 0 10px 26px rgba(24, 50, 71, .07);
+  --gap: 14px;
+  --pad: 22px;
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0c131c;
+    --panel: #151e2a;
+    --panel-2: #1a2532;
+    --panel-hover: #1d2b3b;
+    --line: #253444;
+    --line-strong: #31445a;
+
+    --ink: #e8eef5;
+    --ink-2: #c2d0de;
+    --sub: #93a6ba;
+    --mute: #6d8095;
+
+    --accent: #5b93f5;
+    --accent-soft: #1a2c49;
+    --accent-ink: #9cc0ff;
+    --ok: #3fc39a;
+    --ok-soft: #14352b;
+    --warn: #e5a94e;
+    --warn-soft: #3a2c16;
+    --bad: #ec6b6d;
+    --bad-soft: #3a1f22;
+
+    --shadow: 0 1px 2px rgba(0, 0, 0, .18), 0 6px 18px rgba(0, 0, 0, .16);
+    --shadow-hover: 0 2px 8px rgba(0, 0, 0, .24), 0 12px 30px rgba(0, 0, 0, .22);
+  }
+}
+
+/* 后台手动主题（2026-12-02）：iframe 里由 theme-sync.js 同步父页面 data-theme。
+   没有它，「系统深色 + 后台切浅色」时独立页仍是深色，嵌在浅色后台里。 */
+html[data-theme="dark"] {
+    --bg: #0c131c;
+    --panel: #151e2a;
+    --panel-2: #1a2532;
+    --panel-hover: #1d2b3b;
+    --line: #253444;
+    --line-strong: #31445a;
+
+    --ink: #e8eef5;
+    --ink-2: #c2d0de;
+    --sub: #93a6ba;
+    --mute: #6d8095;
+
+    --accent: #5b93f5;
+    --accent-soft: #1a2c49;
+    --accent-ink: #9cc0ff;
+    --ok: #3fc39a;
+    --ok-soft: #14352b;
+    --warn: #e5a94e;
+    --warn-soft: #3a2c16;
+    --bad: #ec6b6d;
+    --bad-soft: #3a1f22;
+
+    --shadow: 0 1px 2px rgba(0, 0, 0, .18), 0 6px 18px rgba(0, 0, 0, .16);
+    --shadow-hover: 0 2px 8px rgba(0, 0, 0, .24), 0 12px 30px rgba(0, 0, 0, .22);
+}
+
+* { box-sizing: border-box; }
+/* 浅色显式块（2026-12-02）：系统深色 + 后台浅色时，theme-sync 会设 data-theme="light"，
+   此块特异性 (0,1,1) 高于 media 里的 :root (0,1,0)，压住系统深色，跟随后台浅色。值= :root 原版 */
+html[data-theme="light"] {
+    --bg: #f1f4f8;
+    --panel: #ffffff;
+    --panel-2: #f7f9fc;
+    --panel-hover: #f4f8fe;
+    --line: #e3e9f0;
+    --line-strong: #d3dce7;
+
+    --ink: #1b2733;
+    --ink-2: #3d4d5e;
+    --sub: #66788b;
+    --mute: #93a3b4;
+
+    --accent: #2f6feb;
+    --accent-soft: #eaf1ff;
+    --accent-ink: #1d4fc4;
+    --ok: #12946a;
+    --ok-soft: #e6f6f0;
+    --warn: #c77716;
+    --warn-soft: #fdf2e2;
+    --bad: #d04648;
+    --bad-soft: #fdecec;
+
+    --shadow: 0 1px 2px rgba(24, 50, 71, .04), 0 4px 14px rgba(24, 50, 71, .04);
+    --shadow-hover: 0 2px 6px rgba(24, 50, 71, .07), 0 10px 26px rgba(24, 50, 71, .07);
+}
+html, body { margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font: 14px/1.6 var(--font);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* page shell — full width, no narrow cap */
+.wrap { padding: var(--pad); max-width: 2200px; margin: 0 auto; }
+
+/* header */
+.top { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; margin-bottom: 18px; }
+.kicker { font: 600 11px/1.4 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--accent); }
+h1 { font-size: clamp(20px, 2.2vw, 27px); line-height: 1.25; margin: 6px 0 0; font-weight: 650; letter-spacing: -.01em; }
+.sub { color: var(--sub); font-size: 13px; margin-top: 6px; }
+.head-actions { display: flex; gap: 8px; flex-shrink: 0; }
+
+/* buttons */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  border: 1px solid var(--line-strong); background: var(--panel); color: var(--ink-2);
+  border-radius: var(--r-md); padding: 8px 14px; font: 500 13px/1 var(--font);
+  cursor: pointer; transition: background .15s ease, border-color .15s ease, transform .15s ease;
+  white-space: nowrap;
+}
+.btn:hover { background: var(--panel-hover); border-color: var(--accent); }
+.btn:active { transform: translateY(1px); }
+.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn-primary:hover { background: var(--accent-ink); border-color: var(--accent-ink); color: #fff; }
+.btn-sm { padding: 5px 10px; font-size: 12px; }
+.btn-danger:hover { border-color: var(--bad); color: var(--bad); }
+
+/* stat strip — symmetric equal columns, full width */
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--gap); margin-bottom: var(--gap); }
+.stat {
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg);
+  padding: 15px 18px; box-shadow: var(--shadow);
+  display: flex; flex-direction: column; gap: 3px;
+}
+.stat .v { font: 650 28px/1.1 var(--mono); letter-spacing: -.02em; color: var(--ink); }
+.stat .l { font-size: 12.5px; color: var(--sub); }
+.stat .d { font-size: 11.5px; color: var(--mute); }
+.stat.accent .v { color: var(--accent); }
+.stat.ok .v { color: var(--ok); }
+.stat.warn .v { color: var(--warn); }
+
+/* info / note banner */
+.note {
+  font-size: 12.5px; color: var(--ink-2); line-height: 1.65;
+  background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 18%, transparent);
+  border-radius: var(--r-md); padding: 11px 14px; margin-bottom: var(--gap);
+}
+.note .cmd { font: 12px/1.5 var(--mono); color: var(--accent-ink); background: var(--panel); border: 1px solid var(--line); border-radius: 5px; padding: 1px 6px; }
+
+/* toolbar — search + filters + sort */
+.toolbar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg);
+  padding: 11px 13px; margin-bottom: var(--gap); box-shadow: var(--shadow);
+}
+.search {
+  flex: 1; min-width: 200px; position: relative;
+}
+.search input, .input {
+  width: 100%; border: 1px solid var(--line-strong); background: var(--panel-2); color: var(--ink);
+  border-radius: var(--r-md); padding: 9px 12px; font: 13px/1.4 var(--font);
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.search input:focus, .input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.search input::placeholder, .input::placeholder { color: var(--mute); }
+textarea.input { resize: vertical; min-height: 96px; font: 12.5px/1.6 var(--mono); }
+/* 过滤器统一为 segmented 胶囊（与父页面 L3 记忆子页同形态，2026-12-03） */
+.filter {
+  display: inline-flex; gap: var(--nav-gap, 3px); flex-wrap: wrap;
+  padding: 2px; background: var(--g-chip-bg, var(--panel-2));
+  border: 1px solid transparent; border-radius: var(--nav-radius, 8px);
+  min-height: calc(var(--nav-h, 32px) + 4px); align-items: center;
+}
+.chip {
+  min-height: var(--nav-h, 32px); padding: var(--nav-pad, 6px 12px);
+  font-size: var(--nav-fs, 12px); white-space: nowrap; cursor: pointer;
+  border: 0; background: transparent; color: var(--sub);
+  border-radius: calc(var(--nav-radius, 8px) - 1px);
+  transition: color .18s var(--nav-ease, ease), background .18s var(--nav-ease, ease),
+              box-shadow .18s var(--nav-ease, ease), transform .18s var(--nav-ease, ease);
+}
+.chip:hover:not(.on) { color: var(--ink); transform: translateY(-1px); }
+.chip:active { transform: scale(.97); }
+.chip.on {
+  background: var(--panel); color: var(--accent-ink, var(--accent)); font-weight: 500;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 26%, transparent),
+              0 2px 6px -2px rgba(24,50,71,.25);
+}
+.result-count { font-size: 12px; color: var(--mute); margin-left: auto; white-space: nowrap; }
+
+/* fluid content grid — fills width symmetrically */
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--gap); }
+.grid.wide { grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); }
+
+/* card */
+.card {
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg);
+  padding: 16px 18px; box-shadow: var(--shadow);
+  transition: box-shadow .18s ease, transform .18s ease, border-color .18s ease;
+}
+.card:hover { box-shadow: var(--shadow-hover); transform: translateY(-2px); border-color: var(--line-strong); }
+.card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.nm { font-weight: 600; font-size: 15px; color: var(--ink); }
+.id, .mono { font: 11.5px/1.5 var(--mono); color: var(--mute); word-break: break-all; }
+.card-meta { font-size: 12.5px; color: var(--sub); margin-top: 8px; }
+.divider { height: 1px; background: var(--line); margin: 11px 0; }
+
+/* tags */
+.tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.tag {
+  font-size: 11.5px; color: var(--accent-ink); background: var(--accent-soft);
+  border: 1px solid color-mix(in srgb, var(--accent) 16%, transparent);
+  border-radius: var(--r-sm); padding: 3px 9px; line-height: 1.4;
+}
+.tag.muted { color: var(--sub); background: var(--panel-2); border-color: var(--line); }
+.tag.ok { color: var(--ok); background: var(--ok-soft); border-color: color-mix(in srgb, var(--ok) 18%, transparent); }
+.tag.warn { color: var(--warn); background: var(--warn-soft); border-color: color-mix(in srgb, var(--warn) 18%, transparent); }
+.tag.bad { color: var(--bad); background: var(--bad-soft); border-color: color-mix(in srgb, var(--bad) 18%, transparent); }
+
+/* table */
+.table-wrap { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow); overflow: auto; }
+/* 2026-12-06：表格限高。原来 .table-wrap 只有 overflow:auto、没有 max-height，
+   于是内容撑多高容器就多高——18 条看法就把页面顶到 2.9 屏。表头本来就是 sticky，
+   限高之后滚动时表头不丢。没超高的表格完全不受影响。 */
+.table-wrap { max-height: min(52vh, 500px); }
+
+/* 表格分页（2026-12-06）：10 条/页，一页正好落在限高内，不用滚。
+   与 .btn 同一套质感；翻页条贴在表底、右对齐，左边是"共 N 条"。 */
+.pager {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 8px 12px 2px; font: 500 12px/1 var(--font); color: var(--mute);
+}
+.pager .pg-btns { display: flex; align-items: center; gap: 6px; }
+.pager button {
+  min-width: 30px; height: 28px; padding: 0 9px;
+  border: 1px solid var(--line-strong); background: var(--panel); color: var(--ink-2);
+  border-radius: var(--r-md); font: 500 12px/1 var(--font); cursor: pointer;
+  transition: background .15s ease, border-color .15s ease;
+}
+.pager button:hover:not(:disabled) { background: var(--panel-hover); border-color: var(--accent); }
+.pager button[aria-current='page'] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); }
+.pager button:disabled { opacity: .42; cursor: default; }
+
+/* 2026-12-06：区块折叠。看板是"扫一眼"，不是通读；默认只展开要看的，
+   标题行本身带计数（标题文本里就有），收起也不丢信息。 */
+details.fold { margin: 0 0 2px; }
+details.fold > summary.section-title { cursor: pointer; user-select: none; list-style: none; }
+details.fold > summary.section-title::-webkit-details-marker,
+details.fold > summary.section-title::marker { display: none; content: ''; }
+details.fold > summary.section-title::after {
+  content: '展开'; margin-left: auto; font-size: 11px; font-weight: 500;
+  color: var(--mute); letter-spacing: 0;
+}
+details.fold[open] > summary.section-title::after { content: '收起'; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th { color: var(--sub); font-weight: 600; font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; background: var(--panel-2); position: sticky; top: 0; z-index: 1; }
+tbody tr { transition: background .12s ease; }
+tbody tr:hover { background: var(--panel-hover); }
+tbody tr:last-child td { border-bottom: 0; }
+
+/* content region fills viewport so short views don't leave a void */
+#list, #grid { min-height: 300px; }
+
+/* empty / error / loading */
+.empty {
+  grid-column: 1 / -1; color: var(--sub); text-align: center;
+  min-height: 300px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 40px 20px;
+  background: var(--panel); border: 1px dashed var(--line-strong); border-radius: var(--r-lg);
+}
+.empty .big { font-size: 15px; color: var(--ink-2); margin-bottom: 6px; }
+.empty .small { font-size: 12.5px; color: var(--mute); }
+.err { color: var(--bad); }
+
+/* section heading inside a page */
+.section-title { font-size: 13px; font-weight: 600; color: var(--sub); margin: 4px 0 10px; display: flex; align-items: center; gap: 8px; }
+.section-title::before { content: ''; width: 3px; height: 14px; border-radius: 2px; background: var(--accent); }
+
+/* two-column workspace (list + side panel) */
+.cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); gap: var(--gap); align-items: start; }
+@media (max-width: 980px) { .cols { grid-template-columns: 1fr; } }
+
+/* progress bar */
+.bar { height: 7px; border-radius: 99px; background: var(--panel-2); overflow: hidden; border: 1px solid var(--line); }
+.bar > i { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
+
+/* utility */
+.row { display: flex; align-items: center; gap: 10px; }
+.spread { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.muted { color: var(--mute); }
+.small { font-size: 12px; }
+.mt { margin-top: 10px; }
+.stack { display: flex; flex-direction: column; gap: 4px; }
+.nowrap { white-space: nowrap; }
+.truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ============================================================
+   POLISH LAYER — 质感打磨（2026-12-02）
+   不动布局结构，只提升视觉精致度。追加在末尾以覆盖基础样式。
+   ============================================================ */
+
+/* 1. 背景：极淡的顶部冷光渐变，给空间一点呼吸感，不是死板纯色 */
+body {
+  background:
+    radial-gradient(1200px 420px at 50% -80px, color-mix(in srgb, var(--accent) 6%, transparent), transparent 70%),
+    var(--bg);
+  background-attachment: fixed;
+}
+
+/* 2. 标题区：kicker 前的小方块 + 更精细的标题排版 */
+.kicker { display: inline-flex; align-items: center; gap: 8px; }
+.kicker::before { content: ''; width: 6px; height: 6px; border-radius: 2px; background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+h1 { font-weight: 680; letter-spacing: -.02em; }
+
+/* 3. 指标卡：顶部微色条 + 数字更突出 + 标签带圆点 */
+.stat {
+  position: relative; overflow: hidden;
+  padding: 17px 20px;
+  box-shadow: 0 1px 2px rgba(24,50,71,.03), 0 8px 24px rgba(24,50,71,.05), inset 0 1px 0 rgba(255,255,255,.6);
+}
+.stat::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+  background: linear-gradient(90deg, var(--accent), transparent 70%); opacity: .55;
+}
+.stat.accent::before { background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 20%, transparent)); opacity: .9; }
+.stat.ok::before { background: linear-gradient(90deg, var(--ok), transparent 70%); }
+.stat.warn::before { background: linear-gradient(90deg, var(--warn), transparent 70%); }
+.stat .v { font-size: 32px; font-weight: 680; letter-spacing: -.03em; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.stat .l { font-size: 12px; font-weight: 500; letter-spacing: .01em; display: inline-flex; align-items: center; gap: 6px; }
+.stat .l::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--mute); }
+.stat.accent .l::before { background: var(--accent); }
+.stat.ok .l::before { background: var(--ok); }
+.stat.warn .l::before { background: var(--warn); }
+
+/* 4. 卡片：分层柔和阴影 + 内高光 + 更克制的悬停抬升 */
+.card, .table-wrap {
+  box-shadow: 0 1px 2px rgba(24,50,71,.03), 0 6px 20px rgba(24,50,71,.045), inset 0 1px 0 rgba(255,255,255,.55);
+}
+.card:hover { box-shadow: 0 2px 4px rgba(24,50,71,.05), 0 14px 34px rgba(24,50,71,.09), inset 0 1px 0 rgba(255,255,255,.6); transform: translateY(-3px); }
+
+/* 5. 按钮：主按钮渐变微光，次按钮内高光 */
+.btn-primary { background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 88%, white), var(--accent)); border-color: var(--accent-ink); box-shadow: 0 1px 2px rgba(29,79,196,.25), inset 0 1px 0 rgba(255,255,255,.22); }
+.btn-primary:hover { background: linear-gradient(180deg, var(--accent), var(--accent-ink)); }
+.btn:not(.btn-primary) { box-shadow: inset 0 1px 0 rgba(255,255,255,.5); }
+
+/* 6. 工具栏与输入：更精致的内嵌感 */
+.toolbar { box-shadow: 0 1px 2px rgba(24,50,71,.03), 0 6px 20px rgba(24,50,71,.04), inset 0 1px 0 rgba(255,255,255,.5); padding: 12px 14px; }
+.search input, .input { box-shadow: inset 0 1px 2px rgba(24,50,71,.04); }
+.search input:focus, .input:focus { box-shadow: 0 0 0 3px var(--accent-soft), inset 0 1px 2px rgba(24,50,71,.04); }
+
+/* 7. 芯片/筛选阴影已并入上方的 segmented 定义，此处不再重复覆盖 */
+
+/* 8. 表格：行分隔更轻，表头更精致 */
+th { letter-spacing: .06em; font-size: 11px; }
+tbody tr:hover { background: color-mix(in srgb, var(--accent) 3%, var(--panel)); }
+
+/* 9. 空状态：更柔和的虚线框 + 圆形图标位 */
+.empty { border-color: color-mix(in srgb, var(--line-strong) 70%, transparent); background: color-mix(in srgb, var(--panel) 70%, transparent); }
+.empty .big::before {
+  content: ''; display: block; width: 40px; height: 40px; margin: 0 auto 12px;
+  border-radius: 50%; background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+/* 10. 深色主题下调整内高光（避免白线） */
+@media (prefers-color-scheme: dark) {
+  .stat, .card, .table-wrap, .toolbar, .btn:not(.btn-primary) { box-shadow: 0 1px 2px rgba(0,0,0,.2), 0 8px 24px rgba(0,0,0,.16), inset 0 1px 0 rgba(255,255,255,.04); }
+  .stat::before { opacity: .7; }
+  body { background: radial-gradient(1200px 420px at 50% -80px, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%), var(--bg); }
+}
+
+/* 召回页用 .s（兼容层）：同步质感色条与数字排版 */
+#summary .s { position: relative; overflow: hidden; padding: 17px 20px; box-shadow: 0 1px 2px rgba(24,50,71,.03), 0 8px 24px rgba(24,50,71,.05), inset 0 1px 0 rgba(255,255,255,.6); }
+#summary .s::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: linear-gradient(90deg, var(--accent), transparent 70%); opacity: .55; }
+#summary .s b { font-size: 32px; font-weight: 680; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+#summary .s span { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; }
+#summary .s span::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
+@media (prefers-color-scheme: dark){ #summary .s { box-shadow: 0 1px 2px rgba(0,0,0,.2), 0 8px 24px rgba(0,0,0,.16), inset 0 1px 0 rgba(255,255,255,.04); } }
+
+/* ============================================================
+   DEEPEN LAYER — 加深：层次感 / 质感 / 空间感（2026-12-02 定稿）
+   克制深化，不加花哨元素。覆盖前面的 polish 值。
+   ============================================================ */
+
+/* ── 空间感：双层光晕（主光左上 + 极淡辅光右下）+ 固视，页面有纵深 ── */
+body {
+  background:
+    radial-gradient(1100px 400px at 16% -70px, color-mix(in srgb, var(--accent) 8%, transparent), transparent 72%),
+    radial-gradient(760px 460px at 102% 4%, color-mix(in srgb, var(--ok) 4%, transparent), transparent 68%),
+    var(--bg);
+  background-attachment: fixed;
+}
+
+/* ── 层次感：指标卡 数字更重更大、标签更轻、色条带高光点 ── */
+.stat, #summary .s { gap: 7px; }
+.stat .v, #summary .s b { font-size: 34px; font-weight: 700; letter-spacing: -.04em; }
+.stat .l, #summary .s span { color: var(--sub); font-size: 12px; }
+.stat::before, #summary .s::before {
+  height: 3px;
+  background: linear-gradient(90deg, var(--accent) 0%, color-mix(in srgb, var(--accent) 45%, white) 26%, transparent 76%);
+  opacity: .92;
+}
+.stat.accent::before { background: linear-gradient(90deg, var(--accent) 0%, color-mix(in srgb, var(--accent) 35%, white) 30%, transparent 78%); opacity: 1; }
+
+/* ── 质感：卡片三层精细阴影 + 1px 渐变描边（inset 模拟）+ 更亮内高光 ── */
+.card, .table-wrap, .toolbar, .stat, #summary .s {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--line) 60%, transparent),
+    0 1px 2px rgba(24,50,71,.035),
+    0 10px 30px rgba(24,50,71,.055),
+    inset 0 1px 0 rgba(255,255,255,.7);
+}
+.card:hover { box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent), 0 2px 6px rgba(24,50,71,.05), 0 18px 40px rgba(24,50,71,.09), inset 0 1px 0 rgba(255,255,255,.75); }
+
+/* ── 空间感：卡片内边距加大，内容更舒展 ── */
+.card { padding: 18px 20px; }
+.stat, #summary .s { padding: 18px 21px; }
+.toolbar { padding: 12px 15px; }
+
+/* ── 层次感：卡片标题更稳、辅助信息更轻 ── */
+.nm { font-weight: 650; letter-spacing: -.01em; }
+.card-meta, .id, .mono { color: var(--sub); }
+
+/* ── 深色主题：降高光、保纵深 ── */
+@media (prefers-color-scheme: dark) {
+  body {
+    background:
+      radial-gradient(1100px 400px at 16% -70px, color-mix(in srgb, var(--accent) 12%, transparent), transparent 72%),
+      radial-gradient(760px 460px at 102% 4%, color-mix(in srgb, var(--ok) 7%, transparent), transparent 68%),
+      var(--bg);
+    background-attachment: fixed;
+  }
+  .card, .table-wrap, .toolbar, .stat, #summary .s {
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--line) 70%, transparent), 0 1px 2px rgba(0,0,0,.2), 0 12px 32px rgba(0,0,0,.2), inset 0 1px 0 rgba(255,255,255,.05);
+  }
+  .card:hover { box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent), 0 2px 8px rgba(0,0,0,.24), 0 20px 44px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.06); }
+}
+
+/* ── 数据可视化（2026-12-02）：stat 卡可选迷你占比条 ──
+   只在 JS 传入 pct 时渲染 .bar；没传的 stat 完全不变（向后兼容）。
+   颜色跟随 stat 语义：accent / ok / warn。无分母的计数不传 pct，保持纯数字。 */
+.stat .bar {
+  height: 3px; margin-top: 9px; border-radius: 2px; overflow: hidden;
+  background: color-mix(in srgb, var(--mute) 16%, transparent);
+}
+.stat .bar > i {
+  display: block; height: 100%; border-radius: 2px;
+  background: var(--accent);
+  transition: width .3s ease;
+}
+.stat.ok .bar > i { background: var(--ok); }
+.stat.warn .bar > i { background: var(--warn); }
+/* 召回页 summary 的百分比项同款条 */
+#summary .s .bar {
+  height: 3px; margin-top: 9px; border-radius: 2px; overflow: hidden;
+  background: color-mix(in srgb, var(--mute) 16%, transparent);
+}
+#summary .s .bar > i {
+  display: block; height: 100%; border-radius: 2px;
+  background: var(--accent); transition: width .3s ease;
+}
+/* 深色下条轨对比度增强（track 16% 太淡，2026-12-02；media 跟系统、data-theme 跟后台手动切换） */
+@media (prefers-color-scheme: dark) {
+  .stat .bar, #summary .s .bar { background: rgb(255 255 255 / 14%); }
+}
+html[data-theme="dark"] .stat .bar,
+html[data-theme="dark"] #summary .s .bar { background: rgb(255 255 255 / 14%); }
+
+/* ── 环形进度（2026-12-03，可复用可视化组件）──
+   用法：<div class="ring" style="--pct:63"><b>63<i>%</i></b><span>沉默率</span></div>
+   --pct 0-100；颜色跟随 stat 语义类（accent/ok/warn）；深浅色自动适配。 */
+.stat .ring {
+  --pct: 0;
+  width: 58px; height: 58px; border-radius: 50%;
+  background: conic-gradient(var(--accent, #2f6feb) calc(var(--pct) * 1%), var(--panel-2, #f7f9fc) 0);
+  position: relative;
+  margin: 2px 0 6px;
+}
+.stat .ring::after {
+  content: ''; position: absolute; inset: 7px;
+  border-radius: 50%; background: var(--panel, #fff);
+}
+.stat .ring > b {
+  position: absolute; inset: 0; z-index: 1;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 13px; font-weight: 700; color: var(--ink);
+}
+.stat .ring > b > i { font-style: normal; font-size: 9px; color: var(--sub); margin-left: 1px; }
+.stat.ok .ring { background: conic-gradient(var(--ok, #12946a) calc(var(--pct) * 1%), var(--panel-2, #f7f9fc) 0); }
+.stat.warn .ring { background: conic-gradient(var(--warn, #c77716) calc(var(--pct) * 1%), var(--panel-2, #f7f9fc) 0); }

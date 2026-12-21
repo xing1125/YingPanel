@@ -6,20 +6,20 @@ import {loadClass} from "../utils/common.js";
 
 /**
  * 依次创建页面预加载
- * @param {GuobaApplication} guobaApp
+ * @param {YingApplication} yingApp
  */
-export async function usePreload(guobaApp) {
-  const {_args: {preloads}} = guobaApp
+export async function usePreload(yingApp) {
+  const {_args: {preloads}} = yingApp
   for (const item of preloads) {
-    await hookAppPreloads(guobaApp, item)
+    await hookAppPreloads(yingApp, item)
   }
 }
 
 /**
- * @param {GuobaApplication} guobaApp
+ * @param {YingApplication} yingApp
  * @param {PreloadType} preload
  */
-async function hookAppPreloads(guobaApp, preload) {
+async function hookAppPreloads(yingApp, preload) {
   const importItem = await loadClass(preload.path, Preload, true);
   if (importItem == null) {
     return
@@ -27,22 +27,27 @@ async function hookAppPreloads(guobaApp, preload) {
   let instance = null
   try {
     // noinspection JSValidateTypes
-    instance = new importItem(guobaApp)
+    instance = new importItem(yingApp)
   } catch (e) {
-    logger.error(`[Guoba] load preload error: ${chalk.red(path.basename(preload.path))}`, e)
+    logger.error(`[荧] load preload error: ${chalk.red(path.basename(preload.path))}`, e)
     return
   }
   const reg = new RegExp('<!--#GUO\\{' + preload.code + '}BA#-->');
-  guobaApp.app.use(async (req, res, next) => {
+  yingApp.app.use(async (req, res, next) => {
     const flag = await preload.hook(req)
     if (flag) {
       // 替换tag
       const tag = instance.createScriptTag()
       const content = fs.readFileSync(preload.staticPath, 'utf8').replace(reg, tag)
+      // index.html 走的是这条预加载通道（不是 express.static），缓存头要在这里单独给，
+      // 否则浏览器会按启发式缓存首页，部署完新版本用户还看旧 chunk（双版本发布的一半就废了）
+      res.setHeader('Cache-Control', 'no-store')
+      res.setHeader('Content-Type', 'text/html; charset=utf-8')
       res.send(content)
     } else if (req.path === instance.scriptSrc) {
       const content = await instance.getPreloadContent()
       res.setHeader('Content-Type', 'text/javascript; charset=utf-8')
+      res.setHeader('Cache-Control', 'no-cache')
       res.send(content)
     } else {
       next();

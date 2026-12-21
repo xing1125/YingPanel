@@ -4,13 +4,13 @@
 export default class Preload {
   /**
    *
-   * @param {GuobaApplication} guobaApp
+   * @param {YingApplication} yingApp
    * @param preloadName
    * @param scriptSrc
    */
-  constructor(guobaApp, preloadName, scriptSrc) {
-    this.guobaApp = guobaApp
-    this.app = this.guobaApp.app
+  constructor(yingApp, preloadName, scriptSrc) {
+    this.yingApp = yingApp
+    this.app = this.yingApp.app
     this.preloadName = preloadName
     this.scriptSrc = scriptSrc
     this.created()
@@ -34,7 +34,7 @@ export default class Preload {
 
   async regenerateContent() {
     this.contentCache = `(function(){try{${await this.generateContent()}}`
-      + `catch(e){console.warn('[Guoba] preload "${this.preloadName}" error',e)}})()`
+      + `catch(e){console.warn('[荧] preload "${this.preloadName}" error',e)}})()`
     return this.contentCache
   }
 

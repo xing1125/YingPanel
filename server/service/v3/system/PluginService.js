@@ -1,7 +1,7 @@
 import path from 'path'
-import {_paths} from "#guoba.platform";
+import {_paths} from "#ying.platform";
 
-const IPluginService = await Guoba.GID('#/service/interface/IPluginService.js')
+const IPluginService = await Ying.GID('#/service/interface/IPluginService.js')
 
 export default class PluginService extends IPluginService {
   constructor(app) {

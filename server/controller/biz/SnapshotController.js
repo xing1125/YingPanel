@@ -1,11 +1,10 @@
-import {autowired, Result} from '#guoba.framework'
-import {ApiController} from '#guoba.platform'
+import {autowired, Result} from '#ying.framework'
+import {ApiController} from '#ying.platform'
 
 /**
- * 每日快照：情绪曲线 / 战力趋势的时序数据
+ * 每日快照：战力趋势的时序数据
  *
  * GET  /admin/snapshots/list?days=      快照文件列表 + 最新一天概况
- * GET  /admin/snapshots/emotion?gid=&days=  情绪曲线（gid 空 = 全站平均）
  * GET  /admin/snapshots/rank?gid=&days=     战力趋势（gid 空 = 全站汇总）
  * POST /admin/snapshots/take            立刻采集一次 {confirm}
  */
@@ -14,14 +13,13 @@ export default class SnapshotController extends ApiController {
   snapshotService = autowired('snapshotService')
   dbService = autowired('dbService')
 
-  constructor(guobaApp) {
-    super('/admin/snapshots', guobaApp)
+  constructor(yingApp) {
+    super('/admin/snapshots', yingApp)
     this._hits = new Map()
   }
 
   registerRouters() {
     this.get('/list', this.list)
-    this.get('/emotion', this.emotion)
     this.get('/rank', this.rank)
     this.post('/take', this.take)
   }
@@ -67,15 +65,6 @@ export default class SnapshotController extends ApiController {
     }
   }
 
-  async emotion(req) {
-    try {
-      const q = req.query || {}
-      return Result.ok(this.snapshotService.emotionTrend({gid: q.gid || '', days: q.days}))
-    } catch (e) {
-      return Result.error(e.message)
-    }
-  }
-
   async rank(req) {
     try {
       const q = req.query || {}
@@ -93,7 +82,7 @@ export default class SnapshotController extends ApiController {
     if (!this._rateLimit(req, 'snapTake', 5)) return Result.error('操作过于频繁，稍后再试')
     try {
       const data = await this.snapshotService.take(true)
-      this._audit(req, 'snapshot.take', data.date, `手动采集：情绪 ${data.emotion.length} 条 / 战力 ${data.rank.length} 群`)
+      this._audit(req, 'snapshot.take', data.date, `手动采集：战力 ${data.rank.length} 群`)
       return Result.ok(data, '已采集')
     } catch (e) {
       return Result.error(e.message)

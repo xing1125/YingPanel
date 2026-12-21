@@ -1,6 +1,6 @@
 import path from 'path'
-import {GitTools} from '#guoba.framework'
-import {_paths, GitRepoMap} from '#guoba.platform'
+import {GitTools} from '#ying.framework'
+import {_paths, GitRepoMap} from '#ying.platform'
 import {mkdirSync} from './common.js'
 
 const repos = [

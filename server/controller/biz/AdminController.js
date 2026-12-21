@@ -1,5 +1,5 @@
-import {autowired, Result} from '#guoba.framework'
-import {ApiController} from '#guoba.platform'
+import {autowired, Result} from '#ying.framework'
+import {ApiController} from '#ying.platform'
 
 /**
  * 云崽管理后台接口
@@ -13,8 +13,8 @@ export default class AdminController extends ApiController {
   syncService = autowired('syncService')
   opsService = autowired('accountOpsService')
 
-  constructor(guobaApp) {
-    super('/admin', guobaApp)
+  constructor(yingApp) {
+    super('/admin', yingApp)
     this._hits = new Map()
     // 启动定时同步（UID 索引 + 群快照），失败不影响主流程
     try {

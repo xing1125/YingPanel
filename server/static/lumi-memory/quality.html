@@ -1,0 +1,831 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>对话质量 · 荧</title>
+<link rel="stylesheet" href="/guoba/lumi-memory/theme.css">
+<style>
+  .q-cell { white-space: normal; min-width: 180px; max-width: 420px; }
+  .q-answer { color: var(--ink-2); }
+</style>
+<script src="/guoba/lumi-memory/theme-sync.js" defer></script>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <div class="kicker">Quality Signals · 对话质量</div>
+      <h1>她答得怎么样，有据可查</h1>
+      <div class="sub" id="sub">读取中…</div>
+    </div>
+    <div class="head-actions"><button class="btn" onclick="load()">刷新</button></div>
+  </div>
+
+  <div class="stats" id="stats"></div>
+
+  <div class="note">
+    只记<b>可判定的硬信号</b>，不调模型打分：过短（&lt;4 字）、模板套话（起手铺垫/收尾封口/说教词）、与上一条完全重复、同一问句的回复指纹差异。
+    采样写在回复发出之后，失败一律吞掉，<b>不影响她说话</b>。窗口为最近 7 天 / 500 条。
+  </div>
+
+  <div class="toolbar">
+    <div class="search"><input id="q" type="search" placeholder="搜索回复内容 / 会话…" oninput="render()"></div>
+    <div class="filter" id="filter"></div>
+    <span class="result-count" id="count"></span>
+  </div>
+
+  <div id="repeatBox"></div>
+  <div id="relationBox"></div>
+  <div id="failureBox"></div>
+  <div id="grudgeBox"></div>
+  <div id="lessonBox"></div>
+  <div id="valueBox"></div>
+  <div id="beliefBox"></div>
+  <div id="learnBox"></div>
+  <div id="growthBox"></div>
+  <div id="biliBox"></div>
+  <div id="teacherBox"></div>
+  <div id="profileBox"></div>
+  <div id="netBox"></div>
+  <div id="trialBox"></div>
+  <div id="checkBox"></div>
+  <div id="list"></div>
+</div>
+<script>
+const $ = (id) => document.getElementById(id)
+const TOKEN_KEY = 'LUMI__TOKEN__PLAIN'
+let DATA = null
+let FILTER = 'all'
+
+function el (tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n }
+// 单元格里放标签：节点必须 append，不能当 text 传（否则渲染成 [object HTMLSpanElement]）
+function tagCell (cls, label) { const td = el('td'); td.append(el('span', 'tag ' + cls, label)); return td }
+function stat (v, l, cls, pct) {
+  const s = el('div', 'stat' + (cls ? ' ' + cls : ''))
+  s.append(el('div', 'v', String(v)), el('div', 'l', l))
+  if (pct != null) { const bar = el('div', 'bar'); const fill = el('i'); fill.style.width = Math.max(0, Math.min(100, pct)) + '%'; bar.append(fill); s.append(bar) }
+  return s
+}
+function fmt (t) { if (!t) return '—'; const d = new Date(Number(t)); const p = (n) => String(n).padStart(2, '0'); return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}` }
+
+// 价值判断标注：写操作走 POST，带同一个 token，完事重新 load
+async function postValue (body) {
+  const token = localStorage.getItem(TOKEN_KEY) || ''
+  const res = await fetch('/guoba/api/admin/lumi/memory/value', {
+    method: 'POST', credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', ...(token ? { 'guoba-access-token': token } : {}) },
+    body: JSON.stringify(body)
+  })
+  const json = await res.json().catch(() => ({}))
+  if (!res.ok || json.ok !== true) throw new Error(json.error || json.message || `HTTP ${res.status}`)
+  return json.result
+}
+
+// 老师采纳（2026-12-15）：在「老师」清单上点一下「采纳」，把这条毛病放进 lumi 的采纳队列
+// （dataDir/teacher-adopt.json），lumi 每 15 秒的 cron 自己收成表达经验（learn.adoptIssue）。
+// 规则表和落库逻辑只在 lumi 的 core/learn.js 一份——面板不直接改 learn.json。
+async function postAdopt (item) {
+  const token = localStorage.getItem(TOKEN_KEY) || ''
+  const res = await fetch('/guoba/api/admin/lumi/teacher/adopt', {
+    method: 'POST', credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', ...(token ? { 'guoba-access-token': token } : {}) },
+    body: JSON.stringify({ issue: item.issue, why: item.why || '', answer: item.answer || '' })
+  })
+  const json = await res.json().catch(() => ({}))
+  if (!res.ok || json.ok !== true) throw new Error(json.error || json.message || `HTTP ${res.status}`)
+  return json
+}
+
+async function load () {
+  $('list').innerHTML = '<div class="empty"><div class="big">读取中…</div></div>'
+  try {
+    const token = localStorage.getItem(TOKEN_KEY) || ''
+    const res = await fetch('/guoba/api/admin/lumi/memory/quality', {
+      credentials: 'same-origin', cache: 'no-store', headers: token ? { 'guoba-access-token': token } : {}
+    })
+    const json = await res.json().catch(() => ({}))
+    if (!res.ok || json.ok !== true) throw new Error(json.error || json.message || `HTTP ${res.status}`)
+    DATA = json.result || json.data || {}
+    renderAll()
+    foldSections()
+    paginateTables()
+  } catch (e) {
+    const x = el('div', 'empty err')
+    x.append(el('div', 'big', '读取失败'), el('div', 'small', e.message || String(e)))
+    $('list').innerHTML = ''; $('list').append(x)
+  }
+}
+
+function renderAll () {
+  const d = DATA || {}
+  const recent = Array.isArray(d.recent) ? d.recent : []
+  $('sub').textContent = `最近 ${d.days || 7} 天 · ${d.total || 0} 次采样`
+  const stats = $('stats'); stats.innerHTML = ''
+  const total = d.total || 0
+  const ratio = (n) => total > 0 ? (n / total * 100) : null
+  stats.append(stat(total, '采样总数', 'accent'))
+  stats.append(stat(d.tooShort || 0, '过短回复', (d.tooShort || 0) > 0 ? 'warn' : '', ratio(d.tooShort || 0)))
+  stats.append(stat(d.cliche || 0, '命中套话', (d.cliche || 0) > 0 ? 'warn' : '', ratio(d.cliche || 0)))
+  stats.append(stat(d.repeat || 0, '完全重复', (d.repeat || 0) > 0 ? 'warn' : '', ratio(d.repeat || 0)))
+
+  const f = $('filter'); f.innerHTML = ''
+  const mk = (key, label) => { const c = el('button', 'chip' + (FILTER === key ? ' on' : ''), label + ' ' + recent.filter((r) => key === 'all' || r[key] === true).length); c.onclick = () => { FILTER = key; renderAll() }; f.append(c) }
+  mk('all', '全部'); mk('tooShort', '过短'); mk('cliche', '套话'); mk('repeat', '重复')
+
+  const box = $('repeatBox'); box.innerHTML = ''
+  const rep = Array.isArray(d.repeated) ? d.repeated : []
+  if (rep.length) {
+    box.append(el('div', 'section-title', `重复问句 · ${d.driftRisk || 0} 组回复差异大`))
+    const wrap = el('div', 'table-wrap')
+    const table = el('table')
+    const hr = el('tr'); for (const h of ['问句指纹', '出现次数', '不同回复数', '最近']) hr.append(el('th', '', h))
+    const thead = el('thead'); thead.append(hr); table.append(thead)
+    const tb = el('tbody')
+    for (const r of rep) {
+      const tr = el('tr')
+      tr.append(el('td', 'mono', r.qhash), el('td', '', String(r.n)),
+        tagCell(r.spread >= 2 ? 'warn' : 'muted', String(r.spread)),
+        el('td', 'mono muted', fmt(r.last)))
+      tb.append(tr)
+    }
+    table.append(tb); wrap.append(table); box.append(wrap)
+  }
+  // 关系跃迁时间线
+  const rbox = $('relationBox'); rbox.innerHTML = ''
+  const rel = Array.isArray(d.relation) ? d.relation : []
+  if (rel.length) {
+    rbox.append(el('div', 'section-title', `关系跃迁 · ${rel.length} 次档位变化`))
+    const wrap = el('div', 'table-wrap')
+    const table = el('table')
+    const hr = el('tr'); for (const h of ['时间', '对象', '变化', '分数', '场景', '触发']) hr.append(el('th', '', h))
+    const thead = el('thead'); thead.append(hr); table.append(thead)
+    const tb = el('tbody')
+    for (const x of rel) {
+      const tr = el('tr')
+      tr.append(el('td', 'mono muted', fmt(x.t)))
+      tr.append(el('td', 'mono', String(x.uid || '').slice(0, 18)))
+      tr.append(tagCell(x.dir === 'up' ? 'ok' : 'warn', `${x.from} → ${x.to}`))
+      tr.append(el('td', 'mono', String(x.score ?? 0)))
+      tr.append(el('td', '', x.scene === 'group' ? '群' : '私'))
+      tr.append(el('td', '', String(x.trigger || '—')))
+      tb.append(tr)
+    }
+    table.append(tb); wrap.append(table); rbox.append(wrap)
+  }
+
+  // 失败流水：她想说但没说出来 / 出错降级
+  const fbox = $('failureBox'); fbox.innerHTML = ''
+  const fails = Array.isArray(d.failures) ? d.failures : []
+  if (fails.length) {
+    const KIND = { drop_assistant: '助手腔残渣', drop_internal: '含内部信息', drop_repeat: '与上条重复', drop_image: '又在提图片', drop_aside: '只是旁白', model_fail: '模型失败', fallback: '端点回退', budget_stop: '预算硬顶' }
+    fbox.append(el('div', 'section-title', `失败流水 · ${fails.length} 次未成说`))
+    const wrap = el('div', 'table-wrap')
+    const table = el('table')
+    const hr = el('tr'); for (const h of ['时间', '类型', '场景', '会话', '详情']) hr.append(el('th', '', h))
+    const thead = el('thead'); thead.append(hr); table.append(thead)
+    const tb = el('tbody')
+    for (const x of fails) {
+      const tr = el('tr')
+      tr.append(el('td', 'mono muted', fmt(x.t)))
+      tr.append(tagCell(x.kind === 'model_fail' || x.kind === 'fallback' ? 'bad' : 'warn', KIND[x.kind] || x.kind))
+      tr.append(el('td', '', x.scene === 'group' ? '群' : '私'))
+      tr.append(el('td', 'mono', String(x.peer || '').slice(0, 18)))
+      tr.append(el('td', 'q-cell muted', String(x.detail || '—').slice(0, 80)))
+      tb.append(tr)
+    }
+    table.append(tb); wrap.append(table); fbox.append(wrap)
+  }
+
+  // 记仇账本（2026-12-04）：谁让她记着、剩多少、道过歉没。账值按半衰期算到当前。
+  const gbox = $('grudgeBox'); gbox.innerHTML = ''
+  const grudge = Array.isArray(d.grudge) ? d.grudge : []
+  if (grudge.length) {
+    gbox.append(el('div', 'section-title', `记仇账本 · ${grudge.length} 人`))
+    const wrap = el('div', 'table-wrap')
+    const table = el('table')
+    const hr = el('tr'); for (const h of ['对象', '当前账', '峰值', '起因', '次数', '几天前', '道歉', '状态']) hr.append(el('th', '', h))
+    const thead = el('thead'); thead.append(hr); table.append(thead)
+    const tb = el('tbody')
+    for (const x of grudge) {
+      const tr = el('tr')
+      tr.append(el('td', '', x.name || x.who))
+      tr.append(tagCell(x.level >= 0.6 ? 'bad' : x.level >= 0.3 ? 'warn' : 'muted', String(x.level)))
+      tr.append(el('td', 'mono muted', String(x.peak)))
+      tr.append(el('td', 'q-cell muted', x.what || '—'))
+      tr.append(el('td', 'mono', String(x.hits)))
+      tr.append(el('td', 'mono muted', `${x.days}天`))
+      tr.append(el('td', 'mono muted', x.apologies ? `${x.apologies.length} 次` : '—'))
+      tr.append(tagCell(x.forgiven ? 'ok' : x.level >= 0.6 ? 'bad' : 'warn', x.forgiven ? '已和解' : '记着'))
+      tb.append(tr)
+    }
+    table.append(tb); wrap.append(table); gbox.append(wrap)
+  }
+
+  // 道歉教训库（2026-12-04）：主人点破过的"这种道歉不算真心"。只记事实，不改账。
+  const lbox = $('lessonBox'); lbox.innerHTML = ''
+  const lessons = Array.isArray(d.lessons) ? d.lessons : []
+  if (lessons.length) {
+    lbox.append(el('div', 'section-title', `道歉教训 · ${lessons.length} 条（半年减半、一年失效）`))
+    const wrap = el('div', 'table-wrap')
+    const table = el('table')
+    const hr = el('tr'); for (const h of ['#', '话术 / 对象', '当前罚值', '记过几次', '几天前', '来源']) hr.append(el('th', '', h))
+    const thead = el('thead'); thead.append(hr); table.append(thead)
+    const tb = el('tbody')
+    for (const x of lessons) {
+      const tr = el('tr')
+      tr.append(el('td', 'mono muted', String(x.idx)))
+      tr.append(el('td', 'q-cell', `${x.kw} · ${x.who}`))
+      tr.append(tagCell(x.decayed ? 'warn' : 'bad', String(x.penalty) + (x.decayed ? '（半）' : '')))
+      tr.append(el('td', 'mono', String(x.count)))
+      tr.append(el('td', 'mono muted', `${x.days}天`))
+      tr.append(el('td', 'q-cell muted', x.from || '—'))
+      tb.append(tr)
+    }
+    table.append(tb); wrap.append(table); lbox.append(wrap)
+  }
+
+  // 价值判断（2026-12-04）：她拿不准的事挂在这里，主人标好/不好→变成经验。
+  const vbox = $('valueBox'); vbox.innerHTML = ''
+  const vp = Array.isArray(d.valuePending) ? d.valuePending : []
+  const vl = Array.isArray(d.valueLessons) ? d.valueLessons : []
+  if (vp.length || vl.length) {
+    vbox.append(el('div', 'section-title', `好坏判断 · 待标 ${vp.length} 条 · 已教 ${vl.length} 条`))
+    const wrap = el('div', 'table-wrap')
+    const table = el('table')
+    const hr = el('tr'); for (const h of ['状态', '是谁 / 说了什么', '她猜的', '把握', '依据', '操作']) hr.append(el('th', '', h))
+    const thead = el('thead'); thead.append(hr); table.append(thead)
+    const tb = el('tbody')
+    const act = (label, cls, fn) => {
+      const b = el('button', 'tag ' + cls, label)
+      b.type = 'button'
+      b.style.cursor = 'pointer'
+      b.onclick = async () => { try { await fn(); await load() } catch (e) { b.textContent = '失败'; b.title = e.message } }
+      return b
+    }
+    for (const x of vp) {
+      const tr = el('tr')
+      tr.append(tagCell('warn', '待标'))
+      const td = el('td', 'q-cell', `${x.who}：「${x.text}」`)
+      tr.append(td)
+      tr.append(el('td', 'mono muted', x.guess >= 0.3 ? '好' : x.guess <= -0.3 ? '坏' : '拿不准'))
+      tr.append(el('td', 'mono', String(x.confidence)))
+      tr.append(el('td', 'q-cell muted', x.basis || '—'))
+      const op = el('td'); const box = el('span')
+      const id = x.id
+      box.append(act('好', 'ok', () => postValue({ action: 'settle', id, good: 1 })))
+      box.append(document.createTextNode(' '))
+      box.append(act('不好', 'bad', () => postValue({ action: 'settle', id, good: -1 })))
+      box.append(document.createTextNode(' '))
+      box.append(act('划掉', 'muted', () => postValue({ action: 'drop-pending', id })))
+      op.append(box); tr.append(op)
+      tb.append(tr)
+    }
+    for (const x of vl) {
+      const tr = el('tr')
+      tr.append(tagCell('ok', '已教'))
+      tr.append(el('td', 'q-cell', `${x.who}：「${x.text}」`))
+      tr.append(el('td', 'mono', x.good >= 0 ? '好' : '坏'))
+      tr.append(el('td', 'mono muted', `${x.days}天`))
+      tr.append(el('td', 'q-cell muted', x.from || '主人'))
+      const op = el('td')
+      op.append(act('删', 'muted', () => postValue({ action: 'drop-lesson', id: x.id })))
+      tr.append(op)
+      tb.append(tr)
+    }
+    table.append(tb); wrap.append(table); vbox.append(wrap)
+    const tip = el('div', 'small muted', '标过的相似说法，她下次直接认，不再问。也可在聊天里用 #荧 判一判 / #荧 教她。')
+    tip.style.marginTop = '6px'; vbox.append(tip)
+  }
+
+  // 看法（2026-12-04）：四态——一向 / 他说的（还没真信）/ 目前 / 以前（松动）
+  const bbox = $('beliefBox'); bbox.innerHTML = ''
+  const beliefs = Array.isArray(d.beliefs) ? d.beliefs : []
+  if (beliefs.length) {
+    const ownerSaid = beliefs.filter((b) => b.ownerSaid).length
+    const doubted = beliefs.filter((b) => b.doubt).length
+    const shedding = beliefs.filter((b) => b.shedding).length
+    bbox.append(el('div', 'section-title', `看法 · ${beliefs.length} 条${ownerSaid ? `（${ownerSaid} 条还是"他说的"）` : ''}${doubted ? ` · ${doubted} 条松动` : ''}${shedding ? ` · ${shedding} 条蜕变` : ''}`))
+    const wrap = el('div', 'table-wrap')
+    const table = el('table')
+    const hr = el('tr'); for (const h of ['内容', '来源', '状态', '权重', '闲置', '被想起', '被质疑', '换说法', '最后一次质疑']) hr.append(el('th', '', h))
+    const thead = el('thead'); thead.append(hr); table.append(thead)
+    const tb = el('tbody')
+    for (const x of beliefs.slice(0, 30)) {
+      const tr = el('tr')
+      tr.append(el('td', 'q-cell', x.v))
+      tr.append(el('td', 'muted', x.source || (x.core ? '三观' : '')))
+      const state = x.core ? '一向' : x.ownerSaid ? '他说的' : x.shedding ? '蜕变' : x.doubt ? '松动' : '目前'
+      tr.append(tagCell(x.shedding ? 'bad' : x.doubt ? 'warn' : x.ownerSaid ? 'muted' : 'ok', state))
+      tr.append(el('td', 'mono', `${Number(x.effective ?? x.weight ?? 1).toFixed(2)}`))
+      tr.append(el('td', 'mono muted', `${x.idleDays ?? 0}天`))
+      tr.append(el('td', 'mono', String(x.used)))
+      tr.append(tagCell(x.challenges > 0 ? 'warn' : 'muted', String(x.challenges)))
+      // 换说法（probes）：储备量 + 一条样本。0 条 =「换个说法就想不起来」
+      const probeTd = el('td')
+      probeTd.append(el('span', 'tag ' + (x.probes ? 'ok' : 'muted'), x.probes ? `${x.probes} 个` : '—'))
+      if (x.probeSample) probeTd.title = x.probeSample
+      tr.append(probeTd)
+      tr.append(el('td', 'q-cell muted', x.lastQuote || '—'))
+      tb.append(tr)
+    }
+    table.append(tb); wrap.append(table); bbox.append(wrap)
+  }
+
+  // 表达经验（2026-12-05，T1 差分学习）：原则=同类差分≥3次压成的习惯，经验=还没压成的单次。
+  const lxbox = $('learnBox'); lxbox.innerHTML = ''
+  const L = d.learn && typeof d.learn === 'object' ? d.learn : {}
+  const lp = Array.isArray(L.principles) ? L.principles : []
+  const le = Array.isArray(L.experiences) ? L.experiences : []
+  const lt = Array.isArray(L.teachings) ? L.teachings : []
+  const lm = L.metrics && typeof L.metrics === 'object' ? L.metrics : {}
+  if (lp.length || le.length || lt.length || Number(lm.turns) > 0) {
+    const edited = Number(lm.edited) || 0
+    const turns = Number(lm.turns) || 0
+    const editRate = turns ? Math.round(edited / turns * 100) : 0
+    lxbox.append(el('div', 'section-title', `表达经验 · 亲教 ${lt.length} 句 · 原则 ${lp.length} 条 · 经验 ${le.length} 条 · 改稿率 ${editRate}%`))
+    const wrap = el('div', 'table-wrap')
+    const table = el('table')
+    const hr = el('tr'); for (const h of ['级别', '做法', '别什么', '场景', '把握', '证据', '注入', '几天前']) hr.append(el('th', '', h))
+    const thead = el('thead'); thead.append(hr); table.append(thead)
+    const tb = el('tbody')
+    // 主人亲口教的排最前：它不是"猜出来的规律"，是明确指令，也是最该被看见的那几条。
+    for (const x of lt) {
+      const tr = el('tr')
+      tr.append(tagCell('ok', '亲教'))
+      tr.append(el('td', 'q-cell', `${x.cue} → ${x.reply}`))
+      tr.append(el('td', 'muted', '—'))
+      tr.append(el('td', 'muted', '情境命中才用'))
+      tr.append(tagCell('ok', '0.95'))
+      tr.append(el('td', 'mono muted', '—'))
+      tr.append(el('td', 'mono', String(x.hits)))
+      tr.append(el('td', 'mono muted', `${x.days}天`))
+      tb.append(tr)
+    }
+    for (const x of lp) {
+      const tr = el('tr')
+      tr.append(tagCell('ok', '原则'))
+      tr.append(el('td', 'q-cell', x.rule))
+      tr.append(el('td', 'muted', '—'))
+      tr.append(el('td', 'muted', '全局'))
+      tr.append(tagCell(x.confidence >= 0.8 ? 'ok' : 'warn', String(x.confidence)))
+      tr.append(el('td', 'mono', String(x.count)))
+      tr.append(el('td', 'mono muted', '—'))
+      tr.append(el('td', 'mono muted', `${x.days}天`))
+      tb.append(tr)
+    }
+    for (const x of le) {
+      const tr = el('tr')
+      tr.append(tagCell(x.src === 'teacher' ? 'ok' : 'muted', x.src === 'teacher' ? '老师' : '经验'))
+      tr.append(el('td', 'q-cell', x.move))
+      tr.append(el('td', 'muted', x.anti ? '别' + x.anti : '—'))
+      tr.append(el('td', 'q-cell muted', x.scene || '—'))
+      tr.append(tagCell(x.confidence >= 0.6 ? 'ok' : 'warn', String(x.confidence)))
+      tr.append(el('td', 'mono', String(x.evidence)))
+      tr.append(el('td', 'mono', String(x.hits)))
+      tr.append(el('td', 'mono muted', `${x.days}天`))
+      tb.append(tr)
+    }
+    table.append(tb); wrap.append(table); lxbox.append(wrap)
+    const mline = `看过 ${turns} 轮 · ${edited} 轮被改稿 · 学到 ${Number(lm.created) || 0} 条（合并 ${Number(lm.merged) || 0} 次）· 压成原则 ${Number(lm.promoted) || 0} 条 · 注入 ${Number(lm.reuse) || 0} 次 · 没认出的改稿 ${Number(lm.noSignal) || 0} 次 · 主人教过 ${Number(lm.taught) || lt.length} 次`
+    const tip = el('div', 'small muted', mline + '。亲教 = 主人明确说过的「这种情形要这么回」，把握 0.95、只在情境对得上时注入；原则是"≥3 次同类改稿"压出来的表达习惯，全局生效；经验是单次记录，情境命中才带。')
+    tip.style.marginTop = '6px'; lxbox.append(tip)
+
+    // 老师（2026-12-06）：异源模型每天挑"一眼 AI"的句子。只诊断不改稿——
+    // 她的稿子能不能改、往哪儿改，是主人的事；这里只负责把问题摆出来。
+    // 成长曲线（2026-12-06）：本周 vs 上周的信号率。"学了"不等于"改了"——
+    // 学习的最终证据只能是行为变化。trend 为空（没数据/刚上线）整块不出现。
+    const tr = d.trend && typeof d.trend === 'object' ? d.trend : {}
+    if (tr.thisWeek && tr.lastWeek) {
+      const gb = $('growthBox'); gb.innerHTML = ''
+      const fmtR = (r) => (r == null ? '—' : (r * 100).toFixed(1) + '%')
+      const rowOf = (label, key) => {
+        const a = tr.thisWeek?.[key]
+        const b = tr.lastWeek?.[key]
+        if (a == null || b == null) return `${label}：本周 ${fmtR(a)}（上周无数据）`
+        const d1 = Math.round((a - b) * 1000) / 10
+        const arrow = d1 < 0 ? '↓' : (d1 > 0 ? '↑' : '→')
+        const good = key === 'clicheRate' || key === 'shortRate' || key === 'repeatRate'
+        const verdict = d1 === 0 ? '持平' : ((d1 < 0) === good ? '变好' : '变差')
+        return `${label}：${fmtR(b)} → ${fmtR(a)}（${arrow} ${Math.abs(d1)}pp，${verdict}）`
+      }
+      gb.append(el('div', 'section-title', `成长曲线 · 本周 ${tr.thisWeek.total} 条 vs 上周 ${tr.lastWeek.total} 条`))
+      const lines = el('div', 'small muted')
+      lines.innerHTML = [rowOf('套话率', 'clicheRate'), rowOf('过短率', 'shortRate'), rowOf('复读率', 'repeatRate')].map((x) => '· ' + x).join('<br>')
+      gb.append(lines)
+    }
+
+    // ── B站足迹（2026-12-08）：她在评论区说过什么、谁回过她、@别人跑没跑 ──
+    // 主人诉求：B站账号主页看不到她的评论历史，后台要能看到、能点进原视频。
+    const biliBox = $('biliBox'); biliBox.innerHTML = ''
+    const BD = d.bili && typeof d.bili === 'object' ? d.bili : {}
+    const bSent = Array.isArray(BD.sent) ? BD.sent : []
+    if (bSent.length || (Array.isArray(BD.echo) && BD.echo.length)) {
+      biliBox.append(el('div', 'section-title', `B站足迹 · 她发过 ${bSent.length} 条评论${(BD.echo || []).length ? ` · ${BD.echo.length} 条回声` : ''}`))
+      const atInfo = BD.at || {}
+      if (atInfo.auto !== undefined) {
+        biliBox.append(el('div', 'small muted', `@别人 功能：今天自动 ${atInfo.auto || 0} 次 · 草稿 ${atInfo.draft || 0} 次${atInfo.lastAutoAt ? ' · 上次 ' + fmt(atInfo.lastAutoAt) : '（还没跑过）'}`))
+      }
+      const wrapB = el('div', 'table-wrap')
+      const tbB = el('table')
+      const thB = el('thead'); const hrB = el('tr')
+      for (const hh of ['时间', '视频', '她说的话', '链接']) hrB.append(el('th', '', hh))
+      thB.append(hrB); tbB.append(thB)
+      const tbodyB = el('tbody')
+      for (const it of bSent) {
+        const trB = el('tr')
+        trB.append(el('td', 'muted', fmt(it.at)))
+        trB.append(el('td', 'q-cell', it.title || '—'))
+        trB.append(el('td', 'q-cell', it.text || '—'))
+        if (it.url) {
+          const td = el('td')
+          const a = el('a', 'small', '打开')
+          a.href = it.url; a.target = '_blank'; a.rel = 'noopener'
+          td.append(a); trB.append(td)
+        } else trB.append(el('td', 'muted', '—'))
+        tbodyB.append(trB)
+      }
+      tbB.append(tbodyB); wrapB.append(tbB); biliBox.append(wrapB)
+      if (Array.isArray(BD.echo) && BD.echo.length) {
+        const echoWrap = el('div', 'small muted')
+        echoWrap.innerHTML = '回声（有人回复/提到她）：<br>' + BD.echo.slice(0, 10).map((x) => `· ${fmt(x.at)} ${x.from || ''}：${x.text || ''}`).join('<br>')
+        echoWrap.style.marginTop = '6px'
+        biliBox.append(echoWrap)
+      }
+    } else {
+      biliBox.append(el('div', 'section-title', 'B站足迹 · 暂无评论记录'))
+      biliBox.append(el('div', 'small muted', '她自己在 B 站评论区发过的话会出现在这里（带可点开原视频的链接）；没人回过就等于没有回声。'))
+    }
+
+    const tbox = $('teacherBox'); tbox.innerHTML = ''
+    const TD = d.teacher && typeof d.teacher === 'object' ? d.teacher : {}
+    if (TD.runs > 0) {
+      const lastTime = TD.lastAt ? fmt(TD.lastAt) : '—'
+      tbox.append(el('div', 'section-title', `老师 · 审过 ${TD.runs} 次（近 7 天 ${TD.runs7d}） · 最近 ${TD.lastFlagged}/${TD.lastCount} 条 · ${lastTime}`))
+      // 审核进程条（2026-12-07）：7 天合计 + 挑出率 + 双老师分歧——"它到底在工作没有"一眼看清
+      const W = TD.week
+      if (W && W.count > 0) {
+        const pr = el('div', 'small muted')
+        pr.innerHTML = `近 7 天进程：翻了 <b>${W.count}</b> 条 · 挑出 <b>${W.flagged}</b> 条（挑出率 ${(W.flagRate * 100).toFixed(1)}%）`
+          + (W.vetoed ? ` · 老师 2 否掉 <b>${W.vetoed}</b> 条（双老师分歧）` : ' · 两位老师判定一致')
+        pr.style.marginBottom = '6px'
+        tbox.append(pr)
+      }
+      if (Array.isArray(TD.issues) && TD.issues.length) {
+        tbox.append(el('div', 'small muted', '近 7 天各类问题：' + TD.issues.map((x) => `${x.issue} ${x.n}`).join(' · ')))
+      }
+      if (Array.isArray(TD.items) && TD.items.length) {
+        const wrap = el('div', 'table-wrap')
+        const table = el('table')
+        const thead = el('thead')
+        const hr = el('tr')
+        for (const h of ['类别', '依据', '他说', '她回', '来源', '操作']) hr.append(el('th', '', h))
+        thead.append(hr); table.append(thead)
+        const tbod = el('tbody')
+        for (const x of TD.items) {
+          const tr = el('tr')
+          tr.append(tagCell('warn', x.issue || 'ai'))
+          tr.append(el('td', 'q-cell muted', x.why || '—'))
+          tr.append(el('td', 'q-cell', x.cue || '—'))
+          tr.append(el('td', 'q-cell', x.answer || '—'))
+          tr.append(el('td', 'muted', x.where || '—'))
+          // 操作列（2026-12-15）：点「采纳」= 把这条毛病收成她的一条表达经验
+          // （跟私聊发 #荧 老师 采纳 <序号> 同一条路）。已采纳过的显示成 tag。
+          const tdOp = el('td')
+          if (x.adopted) {
+            tdOp.append(el('span', 'tag ok', '已采纳'))
+          } else {
+            const btnA = el('button', 'btn', '采纳')
+            btnA.style.padding = '2px 10px'
+            btnA.style.fontSize = '11.5px'
+            btnA.title = '收成她的一条表达经验（十几秒内生效）；把握 0.7，同类改稿再出现会自己涨'
+            btnA.onclick = async () => {
+              btnA.disabled = true
+              btnA.textContent = '提交中…'
+              try {
+                await postAdopt(x)
+                btnA.textContent = '已提交'
+                btnA.title = '已放进她的采纳队列，十几秒内收下；点「刷新」可看「已采纳」'
+              } catch (e) {
+                btnA.disabled = false
+                btnA.textContent = '采纳'
+                btnA.title = String(e.message || e)
+                alert('提交失败：' + (e.message || e))
+              }
+            }
+            tdOp.append(btnA)
+          }
+          tr.append(tdOp)
+          tbod.append(tr)
+        }
+        table.append(tbod); wrap.append(table); tbox.append(wrap)
+      }
+      // 审核历史（每次审了什么、挑出/否决几条、明细可展开）——今天的问题："看不到它审过哪些东西"
+      const hist = Array.isArray(TD.history) ? TD.history : []
+      if (hist.length) {
+        const det = el('details', 'fold')
+        const sum = el('summary', '', `审核历史（最近 ${hist.length} 次）`)
+        det.append(sum)
+        const body = el('div', 'small')
+        for (const h of hist) {
+          // 每一次审核本身也是一个可展开项：展开后是完整表格（类别/依据/他说/她回）
+          // + 老师 2 的驳回理由——"老师到底审了什么、凭什么否"要看得到底。
+          const one = el('details')
+          one.style.padding = '4px 0'
+          one.style.borderBottom = '1px solid rgba(150,150,150,.12)'
+          const head0 = `${fmt(h.at)} · 翻 ${h.count} 条 · 挑出 ${h.flagged}` + (h.vetoed ? `（老师 2 否 ${h.vetoed}）` : '') + (h.issues.length ? ' · ' + h.issues.join('/') : '')
+          const s3 = el('summary', '', head0)
+          s3.style.cursor = 'pointer'
+          one.append(s3)
+          if (h.items.length) {
+            const w2 = el('div', 'table-wrap')
+            const tb = el('table')
+            const th3 = el('thead'); const hr3 = el('tr')
+            for (const hh of ['类别', '老师 1 依据', '他说', '她回']) hr3.append(el('th', '', hh))
+            th3.append(hr3); tb.append(th3)
+            const tbody3 = el('tbody')
+            for (const it of h.items) {
+              const tr3 = el('tr')
+              tr3.append(tagCell('warn', it.issue || 'ai'))
+              tr3.append(el('td', 'q-cell muted', it.why || '—'))
+              tr3.append(el('td', 'q-cell', it.cue || '—'))
+              tr3.append(el('td', 'q-cell', it.answer || '—'))
+              tbody3.append(tr3)
+            }
+            tb.append(tbody3); w2.append(tb); one.append(w2)
+          }
+          if (h.vetoedItems.length) {
+            const vwrap = el('div')
+            vwrap.style.marginTop = '6px'
+            vwrap.append(el('div', 'small muted', `老师 2 驳回（${h.vetoedItems.length} 条）——两个模型意见不一致，这次按"不挑"处理：`))
+            for (const it of h.vetoedItems) {
+              const row4 = el('div', 'small')
+              row4.style.paddingLeft = '10px'
+              row4.style.opacity = '.85'
+              const by2 = it.second
+                ? (String(it.second.issue).toLowerCase() === 'ok'
+                  ? `老师 2 判没问题（${it.second.why || '觉得还行'}）`
+                  : `老师 2 认为：${it.second.issue || '—'}（${it.second.why || '判她没问题'}）`)
+                : '老师 2 未给理由'
+              row4.innerHTML = `· 「${it.answer}」<br><span style="opacity:.75">　老师 1 判：${it.issue}（${it.why || '—'}）；${by2}</span>`
+              vwrap.append(row4)
+            }
+            one.append(vwrap)
+          }
+          body.append(one)
+        }
+        det.append(body)
+        tbox.append(det)
+      }
+      const tip2 = el('div', 'small muted', '老师只挑毛病，不改她的话；哪类高频、要不要收成规矩，你定。点「采纳」= 把这条收成她的一条表达经验（跟发「#荧 老师 采纳 序号」同一条路，十几秒后生效）。')
+      tip2.style.marginTop = '4px'; tbox.append(tip2)
+    } else {
+      // 还没审过也要说明白——空着比写着更让人怀疑
+      tbox.append(el('div', 'section-title', '老师 · 还没审过'))
+      tbox.append(el('div', 'small muted', '每天 21:00 自动审（或发 #荧 老师 手动跑）。材料不足（<5 条一问一答）时会跳过一次，这里会留记录。'))
+    }
+
+    // 没认出可学做法的改稿样本：这是补规则的原料——看不出她改了什么，规则就永远补不齐。
+    const ns = Array.isArray(L.noSignalSamples) ? L.noSignalSamples : []
+    if (ns.length) {
+      const box = el('div', 'small muted')
+      box.style.marginTop = '4px'
+      const gCount = ns.filter((x) => x.scene === 'group').length
+      box.append(el('div', '', `最近 ${ns.length} 条「改了但没认出可学的做法」（私聊 ${ns.length - gCount} · 群聊 ${gCount}）：`))
+      for (const s of ns.slice(0, 3)) {
+        box.append(el('div', '', `草稿「${s.draft.replace(/\n/g, ' ')}」→ 终稿「${s.final.replace(/\n/g, ' ')}」`))
+      }
+      lxbox.append(box)
+    }
+  }
+
+  // 记忆档案（2026-12-05，T2 压扁 + T3 纲层）：每人认识多久、聊几轮、哪些是老话题、压着几条。
+  // 「认识天数/轮数/老话题」就是纲层注入给她的那段「认识的骨架」——这里看的是同一份统计。
+  const pfbox = $('profileBox'); pfbox.innerHTML = ''
+  const profs = Array.isArray(d.profiles) ? d.profiles : []
+  if (profs.length) {
+    const sqTotal = profs.reduce((a, b) => a + (b.squashed || 0), 0)
+    const oldTopics = profs.reduce((a, p) => a + (p.topics || []).filter((t) => t.old).length, 0)
+    pfbox.append(el('div', 'section-title', `记忆档案 · ${profs.length} 人 · 老话题 ${oldTopics} 个 · 压着 ${sqTotal} 条`))
+    const wrap = el('div', 'table-wrap')
+    const table = el('table')
+    const hr = el('tr'); for (const h of ['人物', '认识', '轮数', '事实', '老话题', '挂着·来往', '压着', '解压过', '压着什么']) hr.append(el('th', '', h))
+    const thead = el('thead'); thead.append(hr); table.append(thead)
+    const tb = el('tbody')
+    for (const x of profs.slice(0, 12)) {
+      const tr = el('tr')
+      tr.append(el('td', '', x.name))
+      tr.append(el('td', 'mono muted', x.days ? `${x.days}天` : '—'))
+      tr.append(el('td', 'mono', String(x.turns)))
+      tr.append(el('td', 'mono', String(x.facts)))
+      // 纲层话题分布：≥3 条标「老话题」——她能自然提起「你们老聊这个」的依据
+      const topicTd = el('td', 'q-cell')
+      if (x.topics?.length) {
+        for (const t of x.topics) {
+          const tag = el('span', 'tag ' + (t.old ? 'ok' : 'muted'), `${t.k}×${t.n}${t.old ? ' 老' : ''}`)
+          topicTd.append(tag)
+          topicTd.append(document.createTextNode(' '))
+        }
+      } else {
+        topicTd.append(el('span', 'muted', '—'))
+      }
+      tr.append(topicTd)
+      tr.append(el('td', 'mono muted', `挂${x.loops ?? 0} · 往${x.rel ?? 0}`))
+      tr.append(tagCell(x.squashed > 0 ? 'warn' : 'muted', String(x.squashed)))
+      tr.append(tagCell(x.revived > 0 ? 'ok' : 'muted', String(x.revived)))
+      tr.append(el('td', 'q-cell muted', x.squashedSample?.join(' / ') || '—'))
+      tb.append(tr)
+    }
+    table.append(tb); wrap.append(table); pfbox.append(wrap)
+    const ptip = el('div', 'small muted', '这段统计跟她说「认识 213 天，聊过 1240 轮」用的是同一份数据（profile 纲层，永不老化）。老话题 = 同类事实 ≥3 条——她提起「你们老聊这个」时的底气来自这里。')
+    ptip.style.marginTop = '6px'; pfbox.append(ptip)
+  }
+
+  // 网络自学（2026-12-05）：她从刷到的视频里学来的说法。试学期 = 用出去没被改才转正。
+  const netbox = $('netBox'); netbox.innerHTML = ''
+  const NI = d.net && typeof d.net === 'object' ? d.net : {}
+  const nItems = Array.isArray(NI.items) ? NI.items : []
+  const nM = NI.metrics && typeof NI.metrics === 'object' ? NI.metrics : {}
+  if (nItems.length || Number(nM.ingested) > 0) {
+    const nm = nItems.filter((x) => x.status === 'active').length
+    const nt = nItems.filter((x) => x.status === 'trial').length
+    netbox.append(el('div', 'section-title', `网络自学 · 池 ${nItems.length} 条（试用 ${nt} · 已转正 ${nm}）`))
+    const wrap = el('div', 'table-wrap')
+    const table = el('table')
+    const hr = el('tr'); for (const h of ['学来的说法', '来源', '状态', '把握', '用过', '注入过', '几天前']) hr.append(el('th', '', h))
+    const thead = el('thead'); thead.append(hr); table.append(thead)
+    const tb = el('tbody')
+    for (const x of nItems) {
+      const tr = el('tr')
+      tr.append(el('td', 'q-cell', x.v))
+      tr.append(el('td', 'mono muted', x.platform || '—'))
+      tr.append(tagCell(x.status === 'active' ? 'ok' : x.status === 'trial' ? 'warn' : 'muted', x.status === 'active' ? '转正' : x.status === 'trial' ? '试用' : x.status))
+      tr.append(el('td', 'mono', String(x.confidence)))
+      tr.append(el('td', 'mono', String(x.used)))
+      tr.append(el('td', 'mono muted', String(x.injected)))
+      tr.append(el('td', 'mono muted', `${x.days}天`))
+      tb.append(tr)
+    }
+    table.append(tb); wrap.append(table); netbox.append(wrap)
+    const ntip = el('div', 'small muted', `提炼 ${Number(nM.ingested) || 0} · 注入 ${Number(nM.injected) || 0} · 用出去 ${Number(nM.used) || 0} 次 · 转正 ${Number(nM.promoted) || 0} · 丢弃 ${Number(nM.dropped) || 0}。试用中的说法她用出去没被改才转正——被改掉就丢弃，一天最多学 5 条。`)
+    ntip.style.marginTop = '6px'; netbox.append(ntip)
+  }
+
+  // 通道健康（2026-12-04）：哪条接口最近老失败，低成功率标红
+  const tbox = $('trialBox'); tbox.innerHTML = ''
+  const trial = Array.isArray(d.trial) ? d.trial : []
+  if (trial.length) {
+    tbox.append(el('div', 'section-title', `通道健康 · ${trial.length} 条（近 7 天）`))
+    const wrap = el('div', 'table-wrap')
+    const table = el('table')
+    const hr = el('tr'); for (const h of ['通道', '次数', '成功', '成功率', '平均耗时', '最近错误']) hr.append(el('th', '', h))
+    const thead = el('thead'); thead.append(hr); table.append(thead)
+    const tb = el('tbody')
+    for (const x of trial) {
+      const tr = el('tr')
+      tr.append(el('td', 'mono', x.key))
+      tr.append(el('td', 'mono', String(x.tries)))
+      tr.append(el('td', 'mono', String(x.ok)))
+      tr.append(tagCell(x.rate < 0.5 ? 'bad' : x.rate < 0.8 ? 'warn' : 'ok', `${Math.round(x.rate * 100)}%`))
+      tr.append(el('td', 'mono muted', x.avgMs ? `${x.avgMs}ms` : '—'))
+      tr.append(el('td', 'q-cell muted', x.lastDetail || '—'))
+      tb.append(tr)
+    }
+    table.append(tb); wrap.append(table); tbox.append(wrap)
+  }
+
+  // 不变量自检（2026-12-04）：最新一份报告
+  const cbox = $('checkBox'); cbox.innerHTML = ''
+  const sc = d.selfcheck
+  if (sc) {
+    cbox.append(el('div', 'section-title', `不变量自检 · ${sc.date}`))
+    cbox.append(el('div', 'sub', sc.ok ? '全部通过' : `${sc.errors} 个错误 / ${sc.warns} 个提醒`))
+    for (const x of (sc.top ?? [])) {
+      cbox.append(el('div', 'sub', `${x.level === 'error' ? '❌' : '·'} ${x.id}：${x.msg}`))
+    }
+  }
+  render()
+}
+
+// 区块折叠（2026-12-06）：页面原来 2.9 屏，18 条看法一张表就顶掉 790px。
+// 看板是"扫一眼"，不是通读——渲染完把每个「标题 + 它的内容」原地包成 <details>，
+// 默认只展开看法和记忆档案，其余收起（标题行自带条数，收起不丢信息）。
+// 不改各区块的渲染代码：纯后处理，插不进就直接跳过，不影响显示。
+function foldSections () {
+  // 默认只开「看法」——它是要天天看的那张表；档案/自学/通道收起成一行（标题自带条数）。
+  const KEEP_OPEN = /^看法/
+  document.querySelectorAll('.section-title:not(details.fold > summary)').forEach((title) => {
+    const parent = title.parentNode
+    if (!parent) return
+    const det = document.createElement('details')
+    det.className = 'fold'
+    det.open = KEEP_OPEN.test(title.textContent.trim())
+    const sum = document.createElement('summary')
+    sum.className = title.className
+    while (title.firstChild) sum.append(title.firstChild)
+    // 收集标题之后、下一个标题之前的兄弟节点
+    const nodes = []
+    let n = title.nextSibling
+    while (n) {
+      const next = n.nextSibling
+      if (n.nodeType === 1 && n.classList && n.classList.contains('section-title')) break
+      nodes.push(n)
+      n = next
+    }
+    parent.replaceChild(det, title)
+    det.append(sum, ...nodes)
+  })
+}
+
+// 表格分页（2026-12-06）：10 条/页 —— 一页正好落在表格限高内（10×45+表头 ≈ 490 < 500），
+// 翻页就不用再滚了。同样是纯后处理：不改各区块的 for 循环，只在 DOM 层切显示，
+// 行数 ≤ 10 的表原样不动。页码最多 7 个，两头自动省略。
+const PAGE_SIZE = 10
+function paginateTables () {
+  document.querySelectorAll('table').forEach((table) => {
+    const tbody = table.querySelector('tbody')
+    if (!tbody) return
+    const rows = [...tbody.children].filter((n) => n.tagName === 'TR')
+    if (rows.length <= PAGE_SIZE) return
+    const wrap = table.closest('.table-wrap')
+    if (!wrap || wrap.dataset.paged === '1') return
+    wrap.dataset.paged = '1'
+
+    const pager = document.createElement('div')
+    pager.className = 'pager'
+    const meta = document.createElement('span')
+    const btns = document.createElement('div')
+    btns.className = 'pg-btns'
+    pager.append(meta, btns)
+
+    const totalPages = Math.ceil(rows.length / PAGE_SIZE)
+    let page = 1
+    const mkBtn = (label, to, { cur = false, disabled = false } = {}) => {
+      const b = document.createElement('button')
+      b.textContent = label
+      if (cur) b.setAttribute('aria-current', 'page')
+      if (disabled) b.disabled = true
+      else b.onclick = () => { page = to; paint() }
+      return b
+    }
+    const paint = () => {
+      const from = (page - 1) * PAGE_SIZE
+      rows.forEach((tr, i) => { tr.style.display = (i >= from && i < from + PAGE_SIZE) ? '' : 'none' })
+      meta.textContent = `共 ${rows.length} 条 · 第 ${page} / ${totalPages} 页`
+      btns.innerHTML = ''
+      btns.append(mkBtn('‹', Math.max(1, page - 1), { disabled: page === 1 }))
+      const nums = []
+      for (let p = 1; p <= totalPages; p++) {
+        if (p === 1 || p === totalPages || Math.abs(p - page) <= 1) nums.push(p)
+      }
+      let prev = 0
+      for (const p of nums) {
+        if (p - prev > 1) btns.append(mkBtn('…', p, { disabled: true }))
+        btns.append(mkBtn(String(p), p, { cur: p === page }))
+        prev = p
+      }
+      btns.append(mkBtn('›', Math.min(totalPages, page + 1), { disabled: page === totalPages }))
+    }
+    paint()
+    wrap.parentNode.insertBefore(pager, wrap.nextSibling)
+  })
+}
+
+function render () {
+  const q = $('q').value.trim().toLowerCase()
+  let rows = (DATA?.recent || []).filter((r) => FILTER === 'all' || r[FILTER] === true)
+  if (q) rows = rows.filter((r) => [r.answer, r.peer, r.scene].join(' ').toLowerCase().includes(q))
+  $('count').textContent = `显示 ${rows.length} / ${(DATA?.recent || []).length}`
+  const list = $('list'); list.innerHTML = ''
+  if (!rows.length) {
+    const e = el('div', 'empty')
+    e.append(el('div', 'big', q || FILTER !== 'all' ? '没有匹配的采样' : '还没有采样'),
+      el('div', 'small', q || FILTER !== 'all' ? '换个关键词或筛选。' : '对话发出后会自动记录硬信号。'))
+    list.append(e); return
+  }
+  const wrap = el('div', 'table-wrap')
+  const table = el('table')
+  const hr = el('tr'); for (const h of ['时间', '会话', '场景', '回复', '字数', '信号']) hr.append(el('th', '', h))
+  const thead = el('thead'); thead.append(hr); table.append(thead)
+  const tb = el('tbody')
+  for (const r of rows) {
+    const tr = el('tr')
+    tr.append(el('td', 'mono muted', fmt(r.t)))
+    tr.append(el('td', 'mono', String(r.peer || '').slice(0, 18)))
+    tr.append(tagCell(r.scene === 'group' ? '' : 'muted', r.scene === 'group' ? '群' : '私'))
+    tr.append(el('td', 'q-cell q-answer', String(r.answer || '').slice(0, 120)))
+    tr.append(el('td', 'mono', String(r.len || 0)))
+    const flags = el('td', 'row')
+    if (r.tooShort) flags.append(el('span', 'tag warn', '过短'))
+    if (r.cliche) flags.append(el('span', 'tag warn', '套话'))
+    if (r.repeat) flags.append(el('span', 'tag bad', '重复'))
+    if (!r.tooShort && !r.cliche && !r.repeat) flags.append(el('span', 'tag ok', '正常'))
+    tr.append(flags)
+    tb.append(tr)
+  }
+  table.append(tb); wrap.append(table); list.append(wrap)
+}
+load()
+</script>
+</body>
+</html>

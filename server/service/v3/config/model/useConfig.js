@@ -1,6 +1,6 @@
 // todo adapter
 import loader from '../../../../../../../lib/plugins/loader.js'
-import {hasGenshin, isTRSS} from '#guoba.adapter'
+import {hasGenshin, isTRSS} from '#ying.adapter'
 
 const CfgAdapter = await (() => {
   if (isTRSS) {
@@ -222,62 +222,10 @@ const genshinConfig = {
   key: 'genshin',
   title: '原神配置',
   cards: [
-    {
-      key: 'genshin.mys.set',
-      title: '米游社设置',
-      desc: '',
-      schemas: [
-        {
-          field: 'allowUseCookie',
-          label: '使用用户ck',
-          component: 'Switch',
-          bottomHelpMessage: '公共查询是否使用用户ck',
-          componentProps: {
-            checkedValue: 1,
-            unCheckedValue: 0,
-          },
-        },
-        {
-          field: 'cookieDoc',
-          label: 'ck文档地址',
-          component: 'Input',
-          bottomHelpMessage: '默认cookie帮助文档链接地址',
-          componentProps: {},
-        },
-        {
-          field: 'isAutoSign',
-          label: '开启自动签到',
-          component: 'Switch',
-          bottomHelpMessage: '是否开启米游社原神自动签到',
-          componentProps: {
-            checkedValue: 1,
-            unCheckedValue: 0,
-          },
-        },
-        {
-          field: 'signTime',
-          label: '签到定时任务',
-          component: 'EasyCron',
-          bottomHelpMessage: '米游社原神签到定时任务，Cron表达式，默认00:02开始执行，每10s签到一个',
-          componentProps: {
-            placeholder: '请输入或选择Cron表达式',
-          },
-        },
-        {
-          field: 'abbrSetAuth',
-          label: '别名权限',
-          component: 'RadioGroup',
-          bottomHelpMessage: '别名设置权限',
-          componentProps: {
-            options: [
-              {label: '所有群员都可以添加', value: 0},
-              {label: '群主和管理员才能添加', value: 1},
-              {label: '只有主人才能添加', value: 2},
-            ],
-          },
-        },
-      ],
-    },
+    // 2026-12-03：移除过时的「米游社设置」卡（key=genshin.mys.set）。
+    // 它展示的 cookieDoc/isAutoSign/signTime 零代码读取；真正生效的
+    // commentMaxNum/commentSort/newsPermission/activityPermission/defaultSource 等
+    // 由 genshin 插件自己的 Guoba schema（model/guoba/schemas/Config.js）提供。
     {
       key: 'genshin.mys.pubCk',
       title: '公共Cookie',

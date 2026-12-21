@@ -1,9 +1,9 @@
 if (!global.segment) {
   global.segment = (await import("oicq")).segment
 }
-import {isV3, isV4} from '#guoba.adapter'
+import {isV3, isV4} from '#ying.adapter'
 import {checkPackage} from './utils/adapter/check.js'
-import {createImport, GI, GID} from './utils/guobaImport.js'
+import {createImport, GI, GID} from './utils/yingImport.js'
 
 let passed = await checkPackage()
 
@@ -11,7 +11,7 @@ if (!passed) {
   throw 'Missing necessary dependencies'
 }
 
-global.Guoba = {GI, GID, createImport}
+global.Ying = {GI, GID, createImport}
 
 const apps = {}, rule = {}
 

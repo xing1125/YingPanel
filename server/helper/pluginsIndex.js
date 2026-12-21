@@ -1,8 +1,8 @@
 import fs from 'fs'
 import path from 'path'
 import fetch from 'node-fetch'
-import {GitUtils} from '#guoba.utils'
-import {_paths} from '#guoba.platform'
+import {GitUtils} from '#ying.utils'
+import {_paths} from '#ying.platform'
 
 /**
  * 通过本地仓库解析插件列表
@@ -11,11 +11,11 @@ export async function parsePluginsIndexByLocal() {
   const pluginMaps = {}
   const repo = await GitUtils.getPluginsIndex()
   if (!repo) {
-    logger.error('[Guoba] 获取本地插件列表仓库失败，请删除`' + GitUtils.repoPath + '`目录后重启 -1')
+    logger.error('[荧] 获取本地插件列表仓库失败，请删除`' + GitUtils.repoPath + '`目录后重启 -1')
     return pluginMaps
   }
   if (!fs.existsSync(repo.directory)) {
-    logger.error('[Guoba] 获取本地插件列表仓库失败，请删除`' + GitUtils.repoPath + '`目录后重启 -2')
+    logger.error('[荧] 获取本地插件列表仓库失败，请删除`' + GitUtils.repoPath + '`目录后重启 -2')
     return pluginMaps
   }
   // 重置并拉取最新插件列表
@@ -26,7 +26,7 @@ export async function parsePluginsIndexByLocal() {
   for (let mdName of mdNames) {
     const mdPath = path.join(repo.directory, mdName)
     if (!fs.existsSync(repo.directory)) {
-      logger.error(`[Guoba] ${mdName}不存在，如遇此问题请提交issue请求适配`)
+      logger.error(`[荧] ${mdName}不存在，如遇此问题请提交issue请求适配`)
       continue
     }
     const text = fs.readFileSync(mdPath, 'UTF-8')
@@ -61,18 +61,18 @@ export async function parsePluginsIndexByRaw() {
         throw new Error('内容违规')
       }
       if (i > 0) {
-        logger.info('[Guoba] 通过备用地址获取插件列表成功~')
+        logger.info('[荧] 通过备用地址获取插件列表成功~')
       }
       break
     } catch (e) {
       // 获取失败
       if (i === 0) {
-        logger.warn(`[Guoba] 远程插件列表获取失败（${e.message}），尝试使用第${i + 1}个备用地址获取……`)
+        logger.warn(`[荧] 远程插件列表获取失败（${e.message}），尝试使用第${i + 1}个备用地址获取……`)
       } else if (i === url.length - 1) {
-        logger.error(`[Guoba] 远程插件列表获取失败，所有备用地址均已失效……`)
+        logger.error(`[荧] 远程插件列表获取失败，所有备用地址均已失效……`)
         return {}
       } else {
-        logger.warn(`[Guoba] 第${i}个备用地址获取失败（${e.message}），尝试使用第${i + 1}个备用地址获取……`)
+        logger.warn(`[荧] 第${i}个备用地址获取失败（${e.message}），尝试使用第${i + 1}个备用地址获取……`)
       }
     }
   }

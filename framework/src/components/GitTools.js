@@ -1,7 +1,7 @@
 import fs from 'fs'
 import path from 'path'
 import {exec} from 'child_process'
-import {cfg} from '#guoba.platform'
+import {cfg} from '#ying.platform'
 
 /**
  * git工具类
@@ -55,32 +55,32 @@ export default class GitTools {
   }
 
   async init() {
-    // logger.debug(`[Guoba] 开始执行 "${this.name}" 仓库的初始化操作： ${this.directory} `)
+    // logger.debug(`[荧] 开始执行 "${this.name}" 仓库的初始化操作： ${this.directory} `)
 
     const checkRes = await this.checkRepo()
     if (checkRes === GitTools.CHECK_STATUS.NOT_EXIST) {
       const res = await this.cloneRepo()
       if (res.status !== GitTools.STATUS.OK) {
-        logger.error(`[Guoba] 执行 "${this.name}" 仓库的clone操作时出现错误；stderr: ${res.stderr}`)
+        logger.error(`[荧] 执行 "${this.name}" 仓库的clone操作时出现错误；stderr: ${res.stderr}`)
       }
     } else if (checkRes === GitTools.CHECK_STATUS.NOT_MATCH) {
       if (this.options.strictMode) {
-        logger.warn(`[Guoba] 检测到 "${this.name}" 仓库损坏，执行删除并重新克隆操作`)
+        logger.warn(`[荧] 检测到 "${this.name}" 仓库损坏，执行删除并重新克隆操作`)
         await this.forceReClone()
       } else {
-        logger.error(`[Guoba] 检测到 "${this.name}" 仓库损坏，非严格模式下不执行任何操作`)
+        logger.error(`[荧] 检测到 "${this.name}" 仓库损坏，非严格模式下不执行任何操作`)
         this.repoIsError = true
       }
     } else if (checkRes === GitTools.STATUS.OK) {
       const res = await this.pull()
       if (res.status === GitTools.STATUS.AUTH_ERROR) {
-        logger.warn(`[Guoba] "${this.name}" 仓库更新被跳过(需账号验证且无备用链接)，直接保留并使用本地现有缓存。`)
+        logger.warn(`[荧] "${this.name}" 仓库更新被跳过(需账号验证且无备用链接)，直接保留并使用本地现有缓存。`)
       } else if (res.status === GitTools.STATUS.ERROR) {
         if (this.options.strictMode) {
-          logger.warn(`[Guoba] 检测到 "${this.name}" 仓库损坏，执行删除并重新克隆操作`)
+          logger.warn(`[荧] 检测到 "${this.name}" 仓库损坏，执行删除并重新克隆操作`)
           await this.forceReClone()
         } else {
-          logger.error(`[Guoba] 执行 "${this.name}" 仓库的pull操作时出现错误；stderr: ${res.stderr}`)
+          logger.error(`[荧] 执行 "${this.name}" 仓库的pull操作时出现错误；stderr: ${res.stderr}`)
         }
       }
     }
@@ -93,7 +93,7 @@ export default class GitTools {
     if (res.status === GitTools.STATUS.OK) {
       this.repoIsError = false
     } else {
-      logger.warn(`[Guoba] 执行 "${this.name}" 仓库的强制重新Clone操作时出现错误，请手动删除 "${this.directory}" 目录并重启；stderr: ${res.stderr}`)
+      logger.warn(`[荧] 执行 "${this.name}" 仓库的强制重新Clone操作时出现错误，请手动删除 "${this.directory}" 目录并重启；stderr: ${res.stderr}`)
     }
     return res
   }
@@ -149,7 +149,7 @@ export default class GitTools {
 
     // 失败自动切换备用链接 (Fallback)
     if (status === GitTools.STATUS.AUTH_ERROR && this.options.fallbackUrl && this.repository !== this.options.fallbackUrl) {
-      if (typeof logger !== 'undefined') logger.warn(`[Guoba] "${this.name}" 仓库克隆受限，正在尝试切换至备用链接 (GitHub)...`);
+      if (typeof logger !== 'undefined') logger.warn(`[荧] "${this.name}" 仓库克隆受限，正在尝试切换至备用链接 (GitHub)...`);
       
       this.repository = this.options.fallbackUrl;
       repositoryUrl = this._getProxyUrl(this.repository);
@@ -200,7 +200,7 @@ export default class GitTools {
 
     // 失败自动切换备用链接 (Fallback)
     if (status === GitTools.STATUS.AUTH_ERROR && this.options.fallbackUrl && this.repository !== this.options.fallbackUrl) {
-      if (typeof logger !== 'undefined') logger.warn(`[Guoba] "${this.name}" 仓库更新受限，正在尝试切换至备用链接 (GitHub)...`);
+      if (typeof logger !== 'undefined') logger.warn(`[荧] "${this.name}" 仓库更新受限，正在尝试切换至备用链接 (GitHub)...`);
       
       this.repository = this.options.fallbackUrl;
       
@@ -252,7 +252,7 @@ export default class GitTools {
         
         // 检测 stderr 中是否包含因缺少账号密码而导致的报错
         if (stderr && (stderr.includes('could not read Username') || stderr.includes('Authentication failed') || stderr.includes('terminal prompts disabled'))) {
-          const warnStr = `[Guoba][GitTools] 仓库 "${this.name}" 访问受限！[目标地址]：${this.repository} [原因]：该仓库需要账号密码验证（可能是私有仓库或链接已失效）。系统将尝试干预处理。`;
+          const warnStr = `[荧][GitTools] 仓库 "${this.name}" 访问受限！[目标地址]：${this.repository} [原因]：该仓库需要账号密码验证（可能是私有仓库或链接已失效）。系统将尝试干预处理。`;
           if (typeof logger !== 'undefined') {
             logger.warn(warnStr);
           } else {

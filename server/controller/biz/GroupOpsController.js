@@ -1,5 +1,5 @@
-import {autowired, Result} from '#guoba.framework'
-import {ApiController} from '#guoba.platform'
+import {autowired, Result} from '#ying.framework'
+import {ApiController} from '#ying.platform'
 
 /**
  * 群操作接口（写操作）
@@ -13,8 +13,23 @@ export default class GroupOpsController extends ApiController {
   groupOpsService = autowired('groupOpsService')
   dbService = autowired('dbService')
 
-  constructor(guobaApp) {
-    super('/admin/groups', guobaApp)
+  constructor(yingApp) {
+    super('/admin/groups', yingApp)
+    this._hits = new Map()
+  }
+
+  /** 简易限流（高危写操作） */
+  _rateLimit(req, action, times = 5, windowMs = 60_000) {
+    const key = `${action}:${req.ip || req.socket?.remoteAddress || 'unknown'}`
+    const now = Date.now()
+    const list = (this._hits.get(key) || []).filter((t) => now - t < windowMs)
+    if (list.length >= times) return false
+    list.push(now)
+    this._hits.set(key, list)
+    if (this._hits.size > 500) {
+      for (const [k, v] of this._hits) if (!v.some((t) => now - t < windowMs)) this._hits.delete(k)
+    }
+    return true
   }
 
   registerRouters() {
@@ -56,6 +71,7 @@ export default class GroupOpsController extends ApiController {
     if (err) return err
     const {gids, scope} = req.body || {}
     if (!Array.isArray(gids) || !gids.length) return Result.error('未指定群号')
+    if (!this._rateLimit(req, 'group.clear', 3)) return Result.error('操作过于频繁，请稍后再试')
     try {
       const data = await this.groupOpsService.clearGroups(gids, String(scope || 'activity'))
       this._audit(req, 'group.clear', gids.join(','), {scope, deleted: data?.deleted ?? data})
@@ -84,6 +100,7 @@ export default class GroupOpsController extends ApiController {
     if (err) return err
     const {gid} = req.body || {}
     if (!gid) return Result.error('未指定群号')
+    if (!this._rateLimit(req, 'group.quit', 3)) return Result.error('操作过于频繁，请稍后再试')
     try {
       const data = await this.groupOpsService.quitGroup(gid)
       this._audit(req, 'group.quit', gid, data)
@@ -122,7 +139,7 @@ export default class GroupOpsController extends ApiController {
     }
   }
 
-  /** AI 分群开关状态 ?gids=a,b,c → {ying:{gid:bool}, gm:{gid:bool}} */
+  /** 群管拓展 AI 分群开关状态 ?gids=a,b,c → {gm:{gid:bool}} */
   async aiSwitches(req) {
     const err = await this._guard()
     if (err) return err
@@ -137,7 +154,7 @@ export default class GroupOpsController extends ApiController {
     }
   }
 
-  /** 批量设置 AI 开关 {scope: 'ying'|'gm', gids: string[], off: boolean} */
+  /** 批量设置群管拓展 AI 开关 {scope: 'gm', gids: string[], off: boolean} */
   async setAISwitch(req) {
     const err = await this._guard()
     if (err) return err

@@ -1,4 +1,4 @@
-import {autowired, Service} from '#guoba.framework'
+import {autowired, Service, Result} from '#ying.framework'
 
 /**
  * 后台数据同步任务
@@ -23,9 +23,25 @@ export class SyncService extends Service {
   start() {
     if (this._timer) return
     const safe = (fn) => Promise.resolve().then(fn).catch(() => {})
-    setTimeout(() => safe(() => this.run('uid')), 8_000)?.unref?.()
-    this._timer = setInterval(() => safe(() => this.run('all')), 10 * 60 * 1000)
+    this._bootTimer = setTimeout(() => {
+      this._bootTimer = null
+      safe(() => this.run('uid'))
+    }, 8_000)
+    this._bootTimer?.unref?.()
+    this._timer = setInterval(() => {
+      const safeRun = (fn) => Promise.resolve().then(fn).catch((e) => {
+        logger?.error?.(`[sync] 同步任务失败：${e?.message || e}`)
+      })
+      safeRun(() => this.run('all'))
+    }, 10 * 60 * 1000)
     this._timer?.unref?.()
+  }
+
+  /** 停止所有定时器（reload / 关停时调用，避免叠加） */
+  stop() {
+    if (this._timer) { clearInterval(this._timer); this._timer = null }
+    if (this._bootTimer) { clearTimeout(this._bootTimer); this._bootTimer = null }
+    this._running?.clear?.()
   }
 
   _today() {
@@ -59,7 +75,7 @@ export class SyncService extends Service {
           last_end: new Date().toISOString(),
           message: e.message,
         })
-        return {task, status: 'failed', message: e.message}
+        return {task, status: 'failed', message: Result.sanitize(e.message)}
       })
       .finally(() => this._running.delete(task))
   }
@@ -152,7 +168,7 @@ export class SyncService extends Service {
         .all()
       return {tasks: rows}
     } catch (e) {
-      return {tasks: [], message: e.message}
+      return {tasks: [], message: Result.sanitize(e.message)}
     }
   }
 }

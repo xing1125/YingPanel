@@ -1,4 +1,4 @@
-import {_paths} from '#guoba.platform'
+import {_paths} from '#ying.platform'
 
 /**
  * 判断插件是否显示在菜单中

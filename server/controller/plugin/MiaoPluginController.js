@@ -1,10 +1,12 @@
-import {autowired, Result} from '#guoba.framework';
-import {ApiController, PluginsMap} from '#guoba.platform'
+import fs from 'node:fs'
+import path from 'node:path'
+import {autowired, Result} from '#ying.framework';
+import {ApiController, PluginsMap} from '#ying.platform'
 
 export default class MiaoPluginController extends ApiController {
 
-  constructor(guobaApp) {
-    super('/plugin/miao', guobaApp)
+  constructor(yingApp) {
+    super('/plugin/miao', yingApp)
   }
 
   async registerRouters() {
@@ -45,6 +47,8 @@ export default class MiaoPluginController extends ApiController {
     this.delete('/help/theme/action', this.deleteHelpTheme)
     // 获取喵喵帮助icon
     this.get('/help/icon', this.getHelpIcon)
+    // 获取插件自带命名帮助图标（如意识纪元 yijing-icons/<name>.png，帮助条目 icon 为字符串时使用）
+    this.get('/help/yijing-icon', this.getYijingHelpIcon)
     // 备份喵喵帮助
     this.post('/help/backup', this.addBackup)
     // 获取备份列表
@@ -111,6 +115,26 @@ export default class MiaoPluginController extends ApiController {
 
   getHelpIcon(req, res) {
     res.sendFile(this.miaoService.miaoPath.iconPath)
+    return Result.VOID
+  }
+
+  /**
+   * 命名帮助图标：GET /plugin/miao/help/yijing-icon?name=menu
+   * 读取 miao-plugin/resources/help/yijing-icons/<name>.png（9-29 意识纪元帮助集成方案）。
+   * name 白名单校验，防路径穿越。
+   */
+  getYijingHelpIcon(req, res) {
+    let name = String(req.query?.name ?? '')
+    if (!/^[a-z0-9_-]+$/i.test(name)) {
+      res.status(404).send('not found')
+      return Result.VOID
+    }
+    let iconFile = path.join(this.miaoService.miaoPath.helpPath, 'yijing-icons', `${name}.png`)
+    if (!fs.existsSync(iconFile)) {
+      res.status(404).send('not found')
+      return Result.VOID
+    }
+    res.sendFile(iconFile)
     return Result.VOID
   }
 

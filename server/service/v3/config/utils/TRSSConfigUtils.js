@@ -1,4 +1,4 @@
-import {YamlReader} from "#guoba.framework"
+import {YamlReader} from "#ying.framework"
 
 export function handleConfigData(action, key, field, value) {
 

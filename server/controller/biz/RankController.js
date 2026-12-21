@@ -1,5 +1,5 @@
-import {autowired, Result} from '#guoba.framework'
-import {ApiController} from '#guoba.platform'
+import {autowired, Result} from '#ying.framework'
+import {ApiController} from '#ying.platform'
 
 /**
  * 群战力榜接口（只读）
@@ -16,8 +16,8 @@ export default class RankController extends ApiController {
 
   rankService = autowired('rankService')
 
-  constructor(guobaApp) {
-    super('/admin/rank', guobaApp)
+  constructor(yingApp) {
+    super('/admin/rank', yingApp)
   }
 
   registerRouters() {

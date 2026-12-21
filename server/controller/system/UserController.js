@@ -1,11 +1,11 @@
-import {autowired, Result} from '#guoba.framework'
-import {ApiController} from '#guoba.platform'
+import {autowired, Result} from '#ying.framework'
+import {ApiController} from '#ying.platform'
 
 export class UserController extends ApiController {
   authService = autowired('authService')
 
-  constructor(guobaApp) {
-    super('/user', guobaApp)
+  constructor(yingApp) {
+    super('/user', yingApp)
   }
 
   registerRouters() {

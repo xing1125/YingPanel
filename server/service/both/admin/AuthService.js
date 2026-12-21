@@ -1,5 +1,5 @@
 import crypto from 'crypto'
-import {autowired, Service} from '#guoba.framework'
+import {autowired, Service} from '#ying.framework'
 
 /**
  * 后台 RBAC 认证服务：账号密码登录、角色管理、用户 CRUD。
@@ -25,14 +25,14 @@ const BUILTIN_ROLES = [
     name: '管理员',
     menus: [
       'home', 'dashboard', 'screen', 'sysinfo', 'files', 'miao-img', 'groups', 'users-data',
-      'yingai', 'chat-diag', 'plugins-data', 'sign', 'data', 'config', 'account', 'uid', 'audit', 'logs', 'nav-mgr', 'about',
+      'lumi', 'plugins-data', 'sign', 'data', 'config', 'account', 'uid', 'audit', 'logs', 'nav-mgr', 'about',
     ],
     ops: [
       'account:write',
-      'data:write', 'data:delete',
+      'data:read', 'data:write', 'data:delete',
       'group:write', 'group:delete',
       'plugin:write', 'config:write', 'config:delete',
-      'audit:read',
+      'system:read', 'audit:read',
     ],
     description: '除后台用户/角色管理、账号删除与系统重启外的全部权限',
   },
@@ -76,30 +76,55 @@ export class AuthService extends Service {
 
   /* ----------------------------- 种子与初始化 ----------------------------- */
 
-  /** 确保内置角色存在（幂等） */
+  /**
+   * 确保内置角色存在（幂等），并对老库做权限升级：
+   * 新增的 read 操作码（data:read / system:read）需要合并进已存在的内置角色，
+   * 否则老实例升级后 admin 会被自己新增的 GET 分级挡在门外。
+   * 只做并集合并，不覆盖用户后续可能追加的自定义权限。
+   */
   ensureRoles() {
     for (const r of BUILTIN_ROLES) {
       const exist = this.db.getRole(r.role)
       if (!exist) {
         this.db.upsertRole({...r, builtin: 1})
+        continue
+      }
+      const mergedOps = [...new Set([...(Array.isArray(exist.ops) ? exist.ops : []), ...r.ops])]
+      const mergedMenus = [...new Set([...(Array.isArray(exist.menus) ? exist.menus : []), ...r.menus])]
+      const opsChanged = mergedOps.length !== (exist.ops?.length ?? 0)
+      const menusChanged = mergedMenus.length !== (exist.menus?.length ?? 0)
+      if (opsChanged || menusChanged) {
+        this.db.upsertRole({...r, ops: mergedOps, menus: mergedMenus, builtin: 1})
+        this.permService?.invalidate?.(r.role)
+        logger?.info?.(`[auth] 内置角色 ${r.role} 权限已升级（新增只读操作码）`)
       }
     }
   }
 
-  /** 确保默认超管存在（幂等）。首登强制改密 */
+  /**
+   * 确保默认超管存在（幂等）。首次创建时随机生成初始口令并打印到控制台，
+   * 不再使用固定弱口令 admin/admin。首登强制改密（must_change=1）。
+   * 已存在的 admin 账号不受影响。
+   */
   ensureSuperAdmin() {
     this.ensureRoles()
     const admin = this.db.getUserByUsername('admin')
     if (!admin) {
+      // 12 位大小写字母+数字，足够作为一次性初始口令；只打印一次，库里只存 scrypt 哈希
+      const initialPassword = crypto.randomBytes(9).toString('base64url').slice(0, 12)
       this.db.upsertUser({
         username: 'admin',
-        password_hash: hashPassword('admin'),
+        password_hash: hashPassword(initialPassword),
         nickname: '超级管理员',
         role: 'super',
         status: 'active',
         must_change: 1,
       })
-      logger?.info?.('[auth] 已创建默认超管账号 admin（初始密码 admin，请尽快登录修改）')
+      logger?.mark?.('[auth] ═══════════════════════════════════════════')
+      logger?.mark?.(`[auth] 已创建默认超管账号 admin`)
+      logger?.mark?.(`[auth] 初始密码：${initialPassword}`)
+      logger?.mark?.(`[auth] 请尽快登录并修改密码，改密后此密码失效`)
+      logger?.mark?.('[auth] ═══════════════════════════════════════════')
     }
   }
 

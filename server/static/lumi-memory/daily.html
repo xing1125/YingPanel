@@ -1,0 +1,417 @@
+<!doctype html>
+<!--
+  她的一天 · 日报 v3（2026-12-03 重排版）
+  布局：主次分栏（左 2fr 内容流 / 右 1fr 侧栏），两栏独立自然高度——消除等高留白。
+  密度：指标紧凑条 + 列表行 py9 + 卡片 pad18，留白只保留在区块之间。
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>她的一天 · 荧</title>
+<link rel="stylesheet" href="/guoba/lumi-memory/theme.css">
+<style>
+  /* ── 布局骨架 ───────────────────────────── */
+  .head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
+  .head .date { font: 600 11px/1.4 var(--mono); color: var(--accent); letter-spacing: .14em; }
+  .head h1 { margin: 3px 0 4px; font-size: 26px; letter-spacing: -.02em; }
+  .head .line { font-size: 13px; color: var(--sub); }
+  .daynav { display: flex; gap: 6px; }
+  .daynav .btn { padding: 6px 12px; font-size: 12.5px; }
+
+  /* 指标条：紧凑四联 */
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
+  .kpi { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-md); padding: 12px 16px; }
+  .kpi .v { font: 650 24px/1.1 var(--mono); letter-spacing: -.02em; color: var(--ink); }
+  .kpi .l { font-size: 11.5px; color: var(--mute); margin-top: 2px; }
+  .kpi.accent .v { color: var(--accent); }
+  .kpi.ok .v { color: var(--ok); }
+  .kpi.warn .v { color: var(--warn); }
+  /* 2026-12-03 用户要求：按后台视觉标准全宽铺满，不设窄 max-width、不居中。
+     指标条本身就铺满；标题也不限宽。 */
+  .kpis.single { max-width: none; margin: 0 0 14px; }
+  .head.single { max-width: none; margin-left: 0; margin-right: 0; }
+
+  /* 主次两栏：各自独立高度，互不拉伸 */
+  .cols { display: grid; grid-template-columns: minmax(0, 2fr) minmax(330px, 1fr); gap: 14px; align-items: start; }
+  .col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  /* 内容稀疏（无日记、视频<2）时改成自适应卡片网格：
+     auto-fill minmax(340px,1fr) —— 宽度够就多列铺满，窄屏自动落回单列。
+     旧做法是单栏 + max-width:1100px 居中，两侧留大片空白（用户明确否决）。 */
+  /* 稀疏日：卡片平铺 + 按行高自适应。display:contents 让所有卡成为网格项；
+     align-items:stretch 让同一行的卡等高，不留"一个矮卡旁边大片空白"的洞。 */
+  .cols.single { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: none; margin: 0; align-items: stretch; }
+  .cols.single .col { display: contents; }
+  .cols.single .card { margin: 0; }
+  @media (max-width: 1080px) { .cols { grid-template-columns: 1fr; } }
+
+  /* 卡片 */
+  .card { padding: 18px 20px; }
+  .card-h { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+  .card-h .t { font-size: 12.5px; font-weight: 600; color: var(--sub); letter-spacing: .02em; }
+  .card-h .n { font: 600 11px/1 var(--mono); color: var(--mute); flex-shrink: 0; }
+
+  /* 日记 */
+  .diary { position: relative; padding-left: 20px; }
+  .diary::before { content: ''; position: absolute; left: 0; top: 4px; bottom: 4px; width: 3px; border-radius: 2px; background: linear-gradient(180deg, var(--accent), var(--accent-soft)); }
+  .diary .txt { font-size: 15px; line-height: 1.95; color: var(--ink); }
+  .diary .txt::before { content: '「'; color: var(--accent-ink); font-weight: 650; }
+  .diary .txt::after { content: '」'; color: var(--accent-ink); font-weight: 650; }
+
+  /* 行列表（视频 / 互动） */
+  .row { display: grid; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+  .row:first-child { padding-top: 2px; }
+  .row:last-child { border-bottom: 0; padding-bottom: 2px; }
+  .row.v { grid-template-columns: 24px minmax(0, 1fr); }
+  .row.i { grid-template-columns: 28px minmax(0, 1fr); }
+  .idx { font: 600 11px/1.7 var(--mono); color: var(--mute); }
+  .av { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; color: #fff; background: var(--accent); opacity: .9; flex-shrink: 0; }
+  .av.b { background: var(--warn); }
+  .body { min-width: 0; }
+  .ln1 { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .ln1 .nm { font-size: 13px; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ln2 { font-size: 12.5px; color: var(--sub); line-height: 1.6; margin-top: 2px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .ln2.quote { color: var(--ink-2); }
+  .ln2.quote::before { content: '「'; color: var(--accent-ink); }
+  .ln2.quote::after { content: '」'; color: var(--accent-ink); }
+  .meta { font: 11px/1.4 var(--mono); color: var(--mute); margin-top: 3px; }
+
+  /* 徽标 */
+  .b { display: inline-block; font: 600 10px/1.6 var(--mono); letter-spacing: .03em; padding: 0 5px; border-radius: 4px; flex-shrink: 0; }
+  .b.bili { color: var(--accent); background: var(--accent-soft); }
+  .b.dy { color: var(--warn); background: var(--warn-soft); }
+  .b.like { color: var(--sub); background: var(--panel-2); }
+  .b.cmt { color: var(--ok); background: var(--ok-soft); }
+
+  /* 待批评论（侧栏置顶，醒目） */
+  .pend { border: 1px dashed color-mix(in srgb, var(--warn) 55%, transparent); border-radius: var(--r-md); padding: 12px 14px; background: color-mix(in srgb, var(--warn) 5%, var(--panel)); margin-bottom: 12px; }
+  .pend .tag { font: 600 10px/1 var(--mono); color: var(--warn); letter-spacing: .08em; }
+  .pend .t { margin-top: 7px; font-size: 13.5px; color: var(--ink); line-height: 1.7; }
+  .pend .who { margin-top: 6px; font-size: 11.5px; color: var(--mute); }
+
+  /* 心情 */
+  .moods { display: flex; align-items: flex-end; gap: 3px; height: 40px; margin-top: 4px; flex-wrap: wrap; }
+  .moods i { flex: 0 0 16px; width: 16px; border-radius: 2px 2px 0 0; background: var(--accent); opacity: .5; }
+  .moods i.up { background: var(--ok); }
+  .moods i.down { background: var(--bad); }
+  .mood-l { display: flex; gap: 12px; flex-wrap: wrap; font: 11px/1.5 var(--mono); color: var(--mute); margin-top: 8px; }
+
+  .empty-b { font-size: 12.5px; color: var(--mute); padding: 6px 0; }
+  .scroll { max-height: 320px; overflow-y: auto; padding-right: 4px; }
+  .scroll::-webkit-scrollbar { width: 6px; }
+  .scroll::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 3px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="head" id="head">
+    <div>
+      <div class="date">DAILY · 她的一天</div>
+      <h1 id="h1">她的一天</h1>
+      <div class="line" id="sub">读取中…</div>
+    </div>
+    <div class="daynav">
+      <button class="btn btn-sm" onclick="shift(-1)">前一天</button>
+      <button class="btn btn-sm" onclick="shift(1)">后一天</button>
+      <button class="btn btn-sm" onclick="load()">刷新</button>
+    </div>
+  </div>
+
+  <div class="kpis" id="kpis"></div>
+
+  <div class="cols" id="cols">
+    <!-- 左：内容流 -->
+    <div class="col">
+      <div class="card" id="secWeekly" style="display:none">
+        <div class="card-h"><span class="t">这一周 · 她的周记</span><span class="n" id="weeklyMeta"></span></div>
+        <div class="diary"><div class="txt" id="weeklyText"></div></div>
+      </div>
+
+      <div class="card" id="secDiary" style="display:none">
+        <div class="card-h"><span class="t">她的日记</span><span class="n" id="diaryMeta"></span></div>
+        <div class="diary"><div class="txt" id="diaryText"></div></div>
+      </div>
+
+      <div class="card" id="secVideos" style="display:none">
+        <div class="card-h"><span class="t">她刷到的</span><span class="n" id="videoCount"></span></div>
+        <div id="videoList"></div>
+      </div>
+
+      <div class="card" id="secBili" style="display:none">
+        <div class="card-h"><span class="t">B站评论区 · 她说过的话</span><span class="n" id="biliN"></span></div>
+        <div id="biliList" class="scroll"></div>
+      </div>
+
+      <div class="card" id="secEcho" style="display:none">
+        <div class="card-h"><span class="t">回声 · 有人回了她</span><span class="n" id="echoN"></span></div>
+        <div id="echoList" class="scroll"></div>
+      </div>
+    </div>
+
+    <!-- 右：侧栏 -->
+    <div class="col">
+      <div class="card" id="secCreators" style="display:none">
+        <div class="card-h"><span class="t">创作者互动</span><span class="n" id="creatorCount"></span></div>
+        <div id="pendBox"></div>
+        <div id="creatorList"></div>
+        <div id="upBox" style="display:none">
+          <div class="card-h" style="margin-top:12px"><span class="t">B站 UP 主</span><span class="n" id="upN"></span></div>
+          <div id="upList"></div>
+        </div>
+      </div>
+
+      <div class="card" id="secMood" style="display:none">
+        <div class="card-h"><span class="t">心情走势</span><span class="n" id="moodN"></span></div>
+        <div class="moods" id="moodBar"></div>
+        <div class="mood-l" id="moodLegend"></div>
+      </div>
+
+      <div class="card" id="secHistory" style="display:none">
+        <div class="card-h"><span class="t">公开互动历史</span><span class="n" id="histN"></span></div>
+        <div id="histList" class="scroll"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="empty" id="empty" style="display:none">
+    <div class="big">这一天还没开始</div>
+    <div class="small">她刷到的视频、互动、心情，晚上会在这里汇成一天。</div>
+  </div>
+</div>
+<script>
+const $ = (id) => document.getElementById(id)
+const TOKEN_KEY = 'LUMI__TOKEN__PLAIN'
+let CUR = ''
+
+function el (tag, cls, text) {
+  const n = document.createElement(tag)
+  if (cls) n.className = cls
+  if (text != null) n.textContent = text
+  return n
+}
+function fmtTime (at) {
+  const d = new Date(Number(at) || 0)
+  const p = (n) => String(n).padStart(2, '0')
+  return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
+}
+function srcName (s) { return s === 'bilibili' ? 'B站' : s === 'douyin' ? '抖音' : (s || '视频') }
+
+async function load (day) {
+  try {
+    const token = localStorage.getItem(TOKEN_KEY) || ''
+    const q = day ? '?day=' + day : ''
+    const res = await fetch('/guoba/api/admin/lumi/daily' + q, {
+      credentials: 'same-origin', cache: 'no-store',
+      headers: token ? { 'guoba-access-token': token } : {}
+    })
+    const json = await res.json().catch(() => ({}))
+    if (!res.ok || json.ok !== true) throw new Error(json.error || json.message || `HTTP ${res.status}`)
+    const d = json.result || json.data || {}
+    CUR = d.day || ''
+    render(d)
+  } catch (e) {
+    $('sub').textContent = '读取失败：' + (e.message || e)
+  }
+}
+function shift (delta) {
+  if (!CUR) return
+  const y = +CUR.slice(0, 4), m = +CUR.slice(4, 6) - 1, d = +CUR.slice(6, 8)
+  const t = new Date(y, m, d + delta)
+  load(`${t.getFullYear()}${String(t.getMonth() + 1).padStart(2, '0')}${String(t.getDate()).padStart(2, '0')}`)
+}
+
+function render (d) {
+  const videos = d.videos || []
+  const creators = d.creators || []
+  const hist = d.socialHistory || []
+  const pend = d.pending
+  const hasDiary = !!(d.diary || '').trim()
+  const biliToday = d.biliComments || []
+  const biliRecent = d.biliRecent || []
+  const biliShow = biliToday.length ? biliToday : biliRecent.slice(0, 6)
+
+  $('h1').textContent = d.label + ' · 她的一天'
+  $('sub').textContent = [
+    videos.length ? `刷了 ${videos.length} 条` : '',
+    creators.length ? `互动 ${creators.length} 次` : '',
+    biliShow.length ? `B站说了 ${biliShow.length} 句` : '',
+    pend && pend.text ? '有条评论等你点头' : '',
+  ].filter(Boolean).join(' · ') || '这一天平平的，什么都没发生——也是一种发生'
+
+  // 指标
+  const kp = $('kpis'); kp.innerHTML = ''
+  const addKpi = (v, l, cls) => {
+    const k = el('div', 'kpi' + (cls ? ' ' + cls : ''))
+    k.append(el('div', 'v', String(v)), el('div', 'l', l))
+    kp.append(k)
+  }
+  const mv = Number(d.moodNow) || 0
+  addKpi(videos.length, '刷到', 'accent')
+  addKpi(creators.length, '创作者互动', '')
+  addKpi(hist.length, '累计公开互动', '')
+  addKpi((mv > 0 ? '+' : '') + mv.toFixed(2), '此刻心情', mv > 0.15 ? 'ok' : mv < -0.15 ? 'warn' : '')
+
+  // 周记（有就显示在日记上方）
+  const wk = d.weekly
+  $('secWeekly').style.display = wk && wk.text ? '' : 'none'
+  if (wk && wk.text) { $('weeklyText').textContent = wk.text; $('weeklyMeta').textContent = wk.week + ' · ' + (wk.text || '').length + ' 字' }
+
+  // 日记
+  $('secDiary').style.display = hasDiary ? '' : 'none'
+  if (hasDiary) { $('diaryText').textContent = d.diary; $('diaryMeta').textContent = (d.diary || '').length + ' 字' }
+
+  // 视频
+  $('secVideos').style.display = videos.length ? '' : 'none'
+  $('videoCount').textContent = videos.length + ' 条'
+  const vl = $('videoList'); vl.innerHTML = ''
+  videos.forEach((v, i) => {
+    const row = el('div', 'row v')
+    row.append(el('span', 'idx', String(i + 1).padStart(2, '0')))
+    const body = el('div', 'body')
+    const l1 = el('div', 'ln1')
+    l1.append(el('span', 'b ' + (v.source === 'bilibili' ? 'bili' : v.source === 'douyin' ? 'dy' : ''), srcName(v.source)))
+    l1.append(el('span', 'nm', v.v || ''))
+    body.append(l1)
+    if (v.why) body.append(el('div', 'ln2', '↳ ' + v.why))
+    row.append(body)
+    vl.append(row)
+  })
+
+  // 创作者 + 待批
+  $('secCreators').style.display = (creators.length || (pend && pend.text)) ? '' : 'none'
+  $('creatorCount').textContent = (creators.length ? creators.length + ' 次' : '') + (pend && pend.text ? ' · 1 待批' : '')
+  const pb = $('pendBox'); pb.innerHTML = ''
+  if (pend && pend.text) {
+    const c = el('div', 'pend')
+    c.append(el('div', 'tag', '待你点头 · 草稿'))
+    c.append(el('div', 't', pend.text))
+    c.append(el('div', 'who', (pend.name ? '评：' + pend.name : '') + (pend.at ? ' · ' + fmtTime(pend.at) : '')))
+    pb.append(c)
+  }
+  const cl = $('creatorList'); cl.innerHTML = ''
+  if (!creators.length && !(pend && pend.text)) cl.append(el('div', 'empty-b', '今天还没互动过谁。'))
+  for (const c of creators) {
+    const row = el('div', 'row i')
+    row.append(el('div', 'av', (c.name || '?').trim().slice(0, 1)))
+    const body = el('div', 'body')
+    const l1 = el('div', 'ln1')
+    l1.append(el('span', 'nm', c.name))
+    l1.append(el('span', 'b ' + (c.text ? 'cmt' : 'like'), c.text ? '评论' : '点赞'))
+    body.append(l1)
+    body.append(el('div', 'ln2' + (c.text ? ' quote' : ''), c.text || '点了个赞，没说话'))
+    row.append(body)
+    cl.append(row)
+  }
+
+  // B站 UP 关系（她在谁那儿说过话）
+  const ups = d.biliUps || []
+  $('upBox').style.display = ups.length ? '' : 'none'
+  $('upN').textContent = ups.length ? ups.length + ' 位' : ''
+  const ul = $('upList'); ul.innerHTML = ''
+  for (const u of ups) {
+    const row = el('div', 'row i')
+    row.append(el('div', 'av b', (u.name || '?').trim().slice(0, 1)))
+    const body = el('div', 'body')
+    const l1 = el('div', 'ln1')
+    l1.append(el('span', 'nm', u.name))
+    l1.append(el('span', 'b cmt', u.count + ' 次'))
+    body.append(l1)
+    if (u.last) body.append(el('div', 'ln2 quote', u.last))
+    row.append(body)
+    ul.append(row)
+  }
+
+  // 心情
+  const mh = d.mood || []
+  const hasMood = mh.length || d.moodNow
+  $('secMood').style.display = hasMood ? '' : 'none'
+  $('moodN').textContent = mh.length ? mh.length + ' 个点' : ''
+  const mb = $('moodBar'); mb.innerHTML = ''
+  if (mh.length) {
+    for (const m of mh.slice(-30)) {
+      const bar = el('i')
+      const v = Number(m.v) || 0
+      bar.style.height = Math.max(5, Math.min(40, Math.round(Math.abs(v) * 40 + 4))) + 'px'
+      if (v > 0.05) bar.classList.add('up')
+      else if (v < -0.05) bar.classList.add('down')
+      mb.append(bar)
+    }
+  } else mb.append(el('div', 'empty-b', '今天心情没起大落。'))
+  const lg = $('moodLegend'); lg.innerHTML = ''
+  lg.append(el('span', '', '此刻 ' + mv.toFixed(2) + '（' + (mv > 0.15 ? '偏暖' : mv < -0.15 ? '偏冷' : '平') + '）'))
+  if (mh.length) lg.append(el('span', '', '峰值 ' + Math.max.apply(null, mh.map((x) => Number(x.v) || 0)).toFixed(2)))
+
+  // 公开互动历史
+  $('secHistory').style.display = hist.length ? '' : 'none'
+  $('histN').textContent = '最近 ' + hist.length + ' 条'
+  const hl = $('histList'); hl.innerHTML = ''
+  for (const h of hist) {
+    const row = el('div', 'row i')
+    row.append(el('div', 'av', (h.name || '?').trim().slice(0, 1)))
+    const body = el('div', 'body')
+    const l1 = el('div', 'ln1')
+    l1.append(el('span', 'nm', h.name || '（未记名）'))
+    const live = h.state === 'live' || h.state === 'commented'
+    l1.append(el('span', 'b ' + (live ? 'cmt' : 'like'), live ? '已发评论' : h.state === 'liked-only' ? '点赞' : (h.state || '互动')))
+    body.append(l1)
+    body.append(el('div', 'ln2' + (h.text ? ' quote' : ''), h.text || '没写话，只点了赞'))
+    body.append(el('div', 'meta', fmtTime(h.at)))
+    row.append(body)
+    hl.append(row)
+  }
+
+  // B站
+  $('secBili').style.display = biliShow.length ? '' : 'none'
+  $('biliN').textContent = biliToday.length ? biliToday.length + ' 条 · 今日' : (biliShow.length ? '最近 ' + biliShow.length + ' 条' : '')
+  const bl = $('biliList'); bl.innerHTML = ''
+  for (const b of biliShow) {
+    const row = el('div', 'row i')
+    row.append(el('div', 'av b', 'B'))
+    const body = el('div', 'body')
+    const l1 = el('div', 'ln1')
+    l1.append(el('span', 'nm', '《' + String(b.title || '').slice(0, 34) + '》'))
+    l1.append(el('span', 'b cmt', '已评'))
+    body.append(l1)
+    if (b.text) body.append(el('div', 'ln2 quote', b.text))
+    body.append(el('div', 'meta', fmtTime(b.at)))
+    row.append(body)
+    bl.append(row)
+  }
+
+  // 稀疏日自适应两列（无日记且视频<2 → 两列均衡铺满，避免原来 1100px 居中留白）
+  const sparse = !hasDiary && videos.length < 2
+  $('cols').classList.toggle('single', sparse)
+  $('kpis').classList.toggle('single', sparse)
+  $('head').classList.toggle('single', sparse)
+
+  // 回声：谁回复了她/@了她（当天优先，否则最近）
+  const echoes = (d.echoes && d.echoes.length) ? d.echoes : (d.echoRecent || []).slice(0, 6)
+  $('secEcho').style.display = echoes.length ? '' : 'none'
+  $('echoN').textContent = (d.echoes && d.echoes.length) ? d.echoes.length + ' 条 · 今日' : (echoes.length ? '最近 ' + echoes.length + ' 条' : '')
+  const elk = $('echoList'); elk.innerHTML = ''
+  for (const e of echoes) {
+    const row = el('div', 'row i')
+    row.append(el('div', 'av', (e.who || '?').trim().slice(0, 1)))
+    const body = el('div', 'body')
+    const l1 = el('div', 'ln1')
+    l1.append(el('span', 'nm', e.who || 'B站网友'))
+    l1.append(el('span', 'b' + (e.kind === 'at' ? ' dy' : ' bili'), e.kind === 'at' ? '@她' : '回复'))
+    body.append(l1)
+    if (e.text) body.append(el('div', 'ln2 quote', e.text))
+    if (e.title) body.append(el('div', 'meta', '《' + String(e.title).slice(0, 24) + '》 · ' + fmtTime(e.at)))
+    else body.append(el('div', 'meta', fmtTime(e.at)))
+    row.append(body)
+    elk.append(row)
+  }
+
+  const nothing = !videos.length && !creators.length && !hasDiary && !hasMood && !(pend && pend.text) && !biliShow.length && !echoes.length
+  $('empty').style.display = nothing ? '' : 'none'
+
+}
+
+load()
+</script>
+<script src="/guoba/lumi-memory/theme-sync.js" defer></script>
+</body>
+</html>

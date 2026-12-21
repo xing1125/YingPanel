@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>微博学习 · 荧</title>
+<link rel="stylesheet" href="/guoba/lumi-memory/theme.css">
+<style>
+  .head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 14px; flex-wrap: wrap; }
+  .head h1 { margin: 3px 0 4px; font-size: 26px; letter-spacing: -.02em; }
+  .head .line { font-size: 13px; color: var(--sub); }
+  .kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 14px; }
+  .kpi { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-md); padding: 12px 16px; }
+  .kpi .v { font: 650 22px/1.15 var(--mono); color: var(--ink); }
+  .kpi .l { font-size: 11.5px; color: var(--mute); margin-top: 2px; }
+  .kpi.ok .v { color: var(--ok); } .kpi.warn .v { color: var(--warn); } .kpi.accent .v { color: var(--accent); }
+  .sec { margin-top: 16px; }
+  .sec-h { display: flex; align-items: baseline; justify-content: space-between; margin: 0 0 8px; }
+  .sec-h .t { font-size: 12.5px; font-weight: 600; color: var(--sub); letter-spacing: .02em; }
+  .sec-h .n { font: 600 11px/1 var(--mono); color: var(--mute); }
+  .hots { display: flex; flex-wrap: wrap; gap: 8px; }
+  .hot-chip { display: inline-flex; align-items: baseline; gap: 6px; padding: 6px 11px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--ink); text-decoration: none; font-size: 12.5px; }
+  .hot-chip:hover { border-color: var(--accent); color: var(--accent-ink); }
+  .hot-chip .r { font: 600 10.5px/1 var(--mono); color: var(--warn); }
+  .hot-chip .h { font: 500 10.5px/1 var(--mono); color: var(--mute); }
+  .hot-chip .c { font-size: 10.5px; color: var(--accent-ink); }
+  .toolbar .chip { cursor: pointer; }
+  .feed { display: grid; gap: 10px; }
+  .fcard { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-md); padding: 13px 16px; }
+  .fcard .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 11.5px; color: var(--mute); margin-bottom: 5px; }
+  .fcard .who { font-weight: 600; color: var(--sub); }
+  .fcard .q { padding: 1px 7px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-ink); font-size: 10.5px; }
+  .fcard .txt { font-size: 13.5px; line-height: 1.75; color: var(--ink); white-space: pre-wrap; word-break: break-word; }
+  .fcard .stats { margin-top: 6px; font: 500 11px/1.4 var(--mono); color: var(--mute); }
+  .fcard .cmts { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line); display: grid; gap: 4px; }
+  .fcard .cmt { font-size: 12px; color: var(--sub); }
+  .fcard .cmt b { font: 500 10.5px/1 var(--mono); color: var(--mute); margin-left: 6px; }
+  .fcard .link { display: inline-block; margin-top: 6px; font-size: 11.5px; color: var(--accent-ink); text-decoration: none; }
+  .hrow { display: grid; grid-template-columns: 28px 1fr auto; gap: 8px; align-items: baseline; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+  .hrow:last-child { border-bottom: 0; }
+  .hrow .rk { font: 600 11px/1.4 var(--mono); color: var(--mute); }
+  .hrow .hd { font: 500 11px/1.4 var(--mono); color: var(--mute); }
+  .hrow a { color: var(--ink); text-decoration: none; }
+  .hrow a:hover { color: var(--accent-ink); }
+  .learned { display: flex; flex-wrap: wrap; gap: 8px; }
+  .ltag { display: inline-flex; align-items: baseline; gap: 6px; padding: 6px 11px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); font-size: 12.5px; color: var(--ink); text-decoration: none; }
+  .ltag .s { font: 500 10px/1 var(--mono); color: var(--mute); }
+  @media (max-width: 1080px) { .kpis { grid-template-columns: repeat(2, 1fr); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <div>
+      <div class="kicker">WEIBO · 只读学习</div>
+      <h1>微博上看到了什么</h1>
+      <div class="line" id="line">读取中…</div>
+    </div>
+    <div class="head-actions"><button class="btn" id="refresh">刷新</button></div>
+  </div>
+
+  <div class="kpis" id="kpis"></div>
+
+  <div class="note">只读小号：只抓热搜 / 搜索 / 正文 / 热评，不评论、不私信、不关注、不发博、不点赞。安全分类白名单 + 关键词黑名单过滤；cookie 只存配置不显示。</div>
+
+  <div class="sec">
+    <div class="sec-h"><span class="t">今日安全热搜</span><span class="n" id="topicsN"></span></div>
+    <div class="hots" id="hots"><div class="empty">读取中…</div></div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-h"><span class="t">学到的说法（来自微博热评/正文）</span><span class="n" id="learnN"></span></div>
+    <div class="learned" id="learned"><div class="muted small">还没有从微博学到的说法</div></div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-h"><span class="t">最近流水</span><span class="n" id="feedN"></span></div>
+    <div class="toolbar">
+      <div class="filter" id="filter">
+        <button class="chip is-on" data-k="all">全部</button>
+        <button class="chip" data-k="post">帖子</button>
+        <button class="chip" data-k="hot">热搜</button>
+      </div>
+      <span class="result-count" id="count"></span>
+    </div>
+    <div class="feed" id="feed"><div class="empty"><div class="big">读取中…</div></div></div>
+  </div>
+</div>
+<script>
+const $ = (id) => document.getElementById(id)
+const TOKEN_KEY = 'LUMI__TOKEN__PLAIN'
+let DATA = null
+let FILTER = 'all'
+const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n }
+const fmtHot = (n) => { n = Number(n) || 0; return n >= 10000 ? (n / 10000).toFixed(1) + '万' : String(n) }
+const fmtTime = (t) => { const d = new Date(Number(t) || 0); const p = (n) => String(n).padStart(2, '0'); return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}` }
+const host = (u) => { try { return new URL(u, location.origin).hostname } catch { return '' } }
+
+async function load () {
+  try {
+    const token = localStorage.getItem(TOKEN_KEY) || ''
+    const res = await fetch('/guoba/api/admin/lumi/weibo', {
+      credentials: 'same-origin', cache: 'no-store',
+      headers: token ? { 'guoba-access-token': token } : {}
+    })
+    const json = await res.json().catch(() => ({}))
+    if (!res.ok || json.ok !== true) throw new Error(json.error || json.message || `HTTP ${res.status}`)
+    DATA = json.result || json.data || {}
+    render()
+  } catch (e) {
+    $('line').textContent = '读取失败：' + (e.message || e)
+    $('feed').innerHTML = ''
+    const x = el('div', 'empty err'); x.append(el('div', 'big', '读取失败'), el('div', 'small', e.message || String(e))); $('feed').append(x)
+  }
+}
+
+function render () {
+  const d = DATA || {}
+  const s = d.status || {}
+  const learn = Array.isArray(d.learned) ? d.learned : []
+  const bits = []
+  if (s.scheduleAt) bits.push('每天 ' + s.scheduleAt + ' 自动跑')
+  else bits.push('每 ' + (s.intervalMin || 60) + ' 分钟自动跑')
+  bits.push(s.enabled ? 'v0 热搜：开' : 'v0 热搜：关')
+  bits.push(s.hasCookie ? 'v1 小号：已登录' : 'v1：未登录（仅热搜）')
+  if (s.lastRunAt) bits.push('上次运行 ' + fmtTime(s.lastRunAt))
+  if (s.lastError) bits.push('最近错误：' + s.lastError)
+  if (s.backoffUntil && s.backoffUntil > Date.now()) bits.push('风控退避至 ' + fmtTime(s.backoffUntil))
+  $('line').textContent = bits.join(' · ')
+
+  const kp = $('kpis'); kp.innerHTML = ''
+  const add = (v, l, cls) => { const n = el('div', 'kpi' + (cls ? ' ' + cls : '')); n.append(el('div', 'v', String(v)), el('div', 'l', l)); kp.append(n) }
+  add(s.enabled ? 'ON' : 'OFF', s.scheduleAt ? ('微博学习 · 每天 ' + s.scheduleAt) : ('微博学习 · 每 ' + (s.intervalMin || 60) + ' 分钟'), s.enabled ? 'ok' : 'warn')
+  add(s.hasCookie ? 'v1 已登录' : '仅 v0', '账号状态', s.hasCookie ? 'ok' : '')
+  add(`${s.todayReq ?? 0}/${s.dailyMax ?? 40}`, '今日请求 / 上限', (s.todayReq || 0) >= (s.dailyMax || 40) ? 'warn' : 'accent')
+  add(`${s.todayV1 ?? 0}/${s.v1DailyMax ?? 0}`, '今日帖子 / 上限', '')
+  add(String(s.seenTopics ?? 0), `已见热搜 · 帖子 ${s.seenPosts ?? 0}`, '')
+  add(String(learn.length), '微博学到的说法', learn.length ? 'ok' : '')
+
+  // 热搜 chips
+  const items = d.topics?.items || []
+  $('topicsN').textContent = items.length ? `${items.length} 条 · ${d.topics?.day || ''} ${d.topics?.at ? fmtTime(d.topics.at) : ''}` : ''
+  const hb = $('hots'); hb.innerHTML = ''
+  if (!items.length) hb.append(el('div', 'muted small', '还没有热搜快照（等下一轮心跳）'))
+  for (const x of items) {
+    const a = el('a', 'hot-chip'); a.href = x.url || '#'; a.target = '_blank'; a.rel = 'noopener noreferrer'
+    if (x.rank) a.append(el('span', 'r', '#' + x.rank))
+    a.append(el('span', null, x.word))
+    if (x.category) a.append(el('span', 'c', x.category))
+    a.append(el('span', 'h', fmtHot(x.hot)))
+    hb.append(a)
+  }
+
+  // 学到的说法
+  $('learnN').textContent = learn.length ? `${learn.length} 条` : ''
+  const lb = $('learned'); lb.innerHTML = ''
+  if (!learn.length) lb.append(el('div', 'muted small', '还没有从微博学到的说法'))
+  for (const x of learn.slice(0, 20)) {
+    const a = el('a', 'ltag'); a.href = x.url || '#'; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.title = x.ref || ''
+    a.append(el('span', null, x.v), el('span', 's', `${x.status || 'trial'} · ${fmtTime(x.at)}`))
+    lb.append(a)
+  }
+
+  renderFeed()
+}
+
+function renderFeed () {
+  const rows = (DATA?.feed || []).filter((x) => FILTER === 'all' || x.kind === FILTER)
+  $('feedN').textContent = `${(DATA?.feed || []).length} 条 · 状态 ${DATA?.status?.counts?.hot ?? 0} 热搜 / ${DATA?.status?.counts?.posts ?? 0} 帖子`
+  $('count').textContent = `显示 ${rows.length} 条`
+  const fb = $('feed'); fb.innerHTML = ''
+  if (!rows.length) { fb.append(el('div', 'empty', '这个筛选下还没有内容')); return }
+  for (const r of rows) {
+    if (r.kind === 'post') {
+      const c = el('div', 'fcard')
+      const meta = el('div', 'meta')
+      meta.append(el('span', 'who', r.author || '微博用户'))
+      if (r.q) meta.append(el('span', 'q', '话题：' + r.q))
+      meta.append(el('span', null, fmtTime(r.at)))
+      c.append(meta, el('div', 'txt', r.text || ''))
+      const st = el('div', 'stats', `赞 ${fmtHot(r.likes)} · 评 ${fmtHot(r.comments)} · 转 ${fmtHot(r.reposts)}`)
+      c.append(st)
+      if (Array.isArray(r.hotComments) && r.hotComments.length) {
+        const cm = el('div', 'cmts')
+        for (const k of r.hotComments) {
+          const row = el('div', 'cmt', '· ' + k.text)
+          row.append(el('b', null, '赞 ' + (k.likes || 0)))
+          cm.append(row)
+        }
+        c.append(cm)
+      }
+      const a = el('a', 'link', '打开微博原文 ↗'); a.href = r.url || '#'; a.target = '_blank'; a.rel = 'noopener noreferrer'; c.append(a)
+      fb.append(c)
+    } else {
+      const row = el('div', 'hrow')
+      row.append(el('div', 'rk', '#' + (r.rank || '?')))
+      const mid = el('div')
+      const a = el('a', null, r.word || ''); a.href = r.url || '#'; a.target = '_blank'; a.rel = 'noopener noreferrer'; mid.append(a)
+      if (r.category) mid.append(el('span', 'muted small', '  ' + r.category))
+      row.append(mid, el('div', 'hd', `${fmtHot(r.hot)} · ${fmtTime(r.at)}`))
+      fb.append(row)
+    }
+  }
+}
+
+$('filter').addEventListener('click', (e) => {
+  const b = e.target.closest('.chip'); if (!b) return
+  FILTER = b.getAttribute('data-k') || 'all'
+  Array.prototype.forEach.call($('filter').querySelectorAll('.chip'), (x) => x.classList.toggle('is-on', x === b))
+  renderFeed()
+})
+$('refresh').addEventListener('click', load)
+load()
+</script>
+</body>
+</html>

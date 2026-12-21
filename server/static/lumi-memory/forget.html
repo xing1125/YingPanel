@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>禁记词 · 荧</title>
+<link rel="stylesheet" href="/guoba/lumi-memory/theme.css">
+<style>
+  .scope-tag { font: 11.5px/1.4 var(--mono); }
+</style>
+<script src="/guoba/lumi-memory/theme-sync.js" defer></script>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <div class="kicker">Do Not Remember · 禁记词</div>
+      <h1>说过别记的，就真的不再记</h1>
+      <div class="sub" id="sub">读取中…</div>
+    </div>
+    <div class="head-actions"><button class="btn" onclick="load()">刷新</button></div>
+  </div>
+
+  <div class="stats" id="stats"></div>
+
+  <div class="note">
+    主人私聊发 <span class="cmd">#荧 别说 关键词</span> 加入；<span class="cmd">#荧 可以说 关键词</span> 恢复。
+    命中后：事实卡不再提、抽取阶段跳过、群原话证据不返回、口吻与相处经验不含它。本页只读——删除是敏感操作，只能由主人在私聊里做。
+  </div>
+
+  <div class="toolbar">
+    <div class="search"><input id="q" type="search" placeholder="搜索关键词 / 范围 / 来源…" oninput="render()"></div>
+    <div class="filter" id="scopeFilter"></div>
+    <span class="result-count" id="count"></span>
+  </div>
+
+  <div id="list"></div>
+</div>
+<script>
+const $ = (id) => document.getElementById(id)
+const TOKEN_KEY = 'LUMI__TOKEN__PLAIN'
+let DATA = []
+let SCOPE = 'all'
+
+function fmt (t) {
+  if (!t) return '—'
+  const d = new Date(Number(t))
+  const p = (n) => String(n).padStart(2, '0')
+  return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
+}
+function el (tag, cls, text) {
+  const n = document.createElement(tag)
+  if (cls) n.className = cls
+  if (text != null) n.textContent = text
+  return n
+}
+function stat (v, l, cls) {
+  const s = el('div', 'stat' + (cls ? ' ' + cls : ''))
+  s.append(el('div', 'v', String(v)), el('div', 'l', l))
+  return s
+}
+
+async function load () {
+  const list = $('list')
+  list.innerHTML = '<div class="empty"><div class="big">读取中…</div></div>'
+  try {
+    const token = localStorage.getItem(TOKEN_KEY) || ''
+    const res = await fetch('/guoba/api/admin/lumi/memory/forget', {
+      credentials: 'same-origin', cache: 'no-store',
+      headers: token ? { 'guoba-access-token': token } : {}
+    })
+    const json = await res.json().catch(() => ({}))
+    if (!res.ok || json.ok !== true) throw new Error(json.error || json.message || `HTTP ${res.status}`)
+    DATA = (json.result || json.data || {}).terms || []
+    DATA = Array.isArray(DATA) ? DATA : []
+    renderAll()
+  } catch (e) {
+    list.innerHTML = ''
+    list.append(Object.assign(el('div', 'empty err'), {}))
+    list.firstChild.append(el('div', 'big', '读取失败'), el('div', 'small', e.message || String(e)))
+  }
+}
+
+function renderAll () {
+  const globalN = DATA.filter((x) => !x.scope || x.scope === '全局' || x.scope === 'all').length
+  const scopedN = DATA.length - globalN
+  const owners = new Set(DATA.map((x) => x.by).filter(Boolean)).size
+  $('sub').textContent = `${DATA.length} 个禁记词 · ${globalN} 个全局 · ${scopedN} 个限定范围`
+  const stats = $('stats')
+  stats.innerHTML = ''
+  stats.append(stat(DATA.length, '禁记词总数', 'accent'))
+  stats.append(stat(globalN, '全局生效'))
+  stats.append(stat(scopedN, '限定范围'))
+  stats.append(stat(owners, '设置来源数'))
+
+  // scope filters
+  const scopes = [...new Set(DATA.map((x) => x.scope || '全局'))]
+  const f = $('scopeFilter')
+  f.innerHTML = ''
+  const mk = (key, label) => {
+    const c = el('button', 'chip' + (SCOPE === key ? ' on' : ''), label)
+    c.onclick = () => { SCOPE = key; renderAll() }
+    f.append(c)
+  }
+  mk('all', `全部 ${DATA.length}`)
+  for (const s of scopes) {
+    const n = DATA.filter((x) => (x.scope || '全局') === s).length
+    mk(s, `${s} ${n}`)
+  }
+  render()
+}
+
+function render () {
+  const q = $('q').value.trim().toLowerCase()
+  let rows = DATA.filter((x) => SCOPE === 'all' || (x.scope || '全局') === SCOPE)
+  if (q) rows = rows.filter((x) => [x.t, x.scope, x.by].join(' ').toLowerCase().includes(q))
+  $('count').textContent = `显示 ${rows.length} / ${DATA.length}`
+  const list = $('list')
+  list.innerHTML = ''
+  if (!rows.length) {
+    const e = el('div', 'empty')
+    e.append(el('div', 'big', q ? '没有匹配的禁记词' : '还没有禁记词'),
+      el('div', 'small', q ? '换个关键词试试，或清除筛选。' : '主人私聊发「#荧 别说 关键词」即可加入。'))
+    list.append(e)
+    return
+  }
+  const wrap = el('div', 'table-wrap')
+  const table = el('table')
+  const thead = el('thead')
+  const hr = el('tr')
+  for (const h of ['关键词', '范围', '来源', '时间']) hr.append(el('th', '', h))
+  thead.append(hr); table.append(thead)
+  const tbody = el('tbody')
+  for (const x of rows) {
+    const tr = el('tr')
+    const cell = el('td')
+    cell.append(el('span', 'tag', x.t || ''))
+    tr.append(cell)
+    const sc = x.scope || '全局'
+    tr.append(el('td', 'scope-tag muted', sc))
+    tr.append(el('td', '', x.by || '—'))
+    tr.append(el('td', 'mono muted', fmt(x.at)))
+    tbody.append(tr)
+  }
+  table.append(tbody); wrap.append(table); list.append(wrap)
+}
+load()
+</script>
+</body>
+</html>

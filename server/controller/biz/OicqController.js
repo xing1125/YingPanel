@@ -1,13 +1,74 @@
-import {autowired, Pager, Result} from '#guoba.framework'
-import {ApiController} from '#guoba.platform'
+import fs from 'node:fs'
+import path from 'node:path'
+
+import {autowired, Pager, Result} from '#ying.framework'
+import {ApiController} from '#ying.platform'
+
+/**
+ * 复用 lumi 的 names.json 缓存兜底好友昵称。
+ * 微信 / ComWeChat 适配器常常不返昵称，lumi 侧靠 names.json 记名字，
+ * 这里复用同一份，让“选择好友”等 picker 也能显示昵称，和荧面板保持一致。
+ * 解析口径与 lumi/core/config.js 的 dataDir 一致：环境变量 > config.yaml > 插件内 data/。
+ */
+function loadLumiNames () {
+  try {
+    let dir = process.env.YING_DATA_DIR
+    if (!dir) {
+      const cfg = path.resolve(__dirname, '../../../../lumi/config.yaml')
+      if (fs.existsSync(cfg)) {
+        const m = fs.readFileSync(cfg, 'utf8').match(/^\s*dataDir\s*:\s*['"]?(.+?)['"]?\s*$/m)
+        if (m) {
+          const v = m[1].trim()
+          dir = path.isAbsolute(v) ? v : path.resolve(path.resolve(__dirname, '../../../../lumi'), v)
+        }
+      }
+    }
+    if (!dir) dir = path.resolve(__dirname, '../../../../lumi/data')
+    const file = path.join(dir, 'names.json')
+    if (fs.existsSync(file)) return JSON.parse(fs.readFileSync(file, 'utf8')) || {}
+  } catch {
+    // 名字读不上只影响 picker 显示，不影响其他功能
+  }
+  return {}
+}
+
+/** 适配器没给昵称时，用 names.json 的缓存名兜底（不改动原对象） */
+function withLumiName (item, names) {
+  const rec = names[String(item.user_id)]
+  const nick = rec?.nick || (rec?.aliases && rec.aliases[rec.aliases.length - 1]) || null
+  return { ...item, nickname: item.nickname || nick || item.nickname }
+}
+
+/**
+ * 把适配器返回的好友/群 Map（或 Promise<Map>）统一收敛成对象数组。
+ * 任一环节异常都降级为空数组，绝不让「xx is not iterable」把整页打挂。
+ */
+async function resolveIterable (src) {
+  if (!src) return []
+  if (typeof src.then === 'function') {
+    try { src = await src } catch { return [] }
+  }
+  if (src && typeof src[Symbol.iterator] === 'function') {
+    const out = []
+    for (const entry of src) {
+      const item = Array.isArray(entry) && entry.length >= 2 ? entry[1] : entry
+      if (item && typeof item === 'object') out.push(item)
+    }
+    return out
+  }
+  if (src && typeof src === 'object') {
+    return Object.values(src).filter((i) => i && typeof i === 'object')
+  }
+  return []
+}
 
 /** QQ相关操作 */
 export class OicqController extends ApiController {
 
   oicqService = autowired('oicqService')
 
-  constructor(guobaApp) {
-    super('/oicq', guobaApp)
+  constructor(yingApp) {
+    super('/oicq', yingApp)
   }
 
   registerRouters() {
@@ -16,7 +77,7 @@ export class OicqController extends ApiController {
 
     // avatarUrl: `https://q1.qlogo.cn/g?b=qq&s=${0}&nk=${qq}`,
     this.get('/friend/list', this.queryFriendList)
-    this.get('/friend/count', () => Result.ok(this.oicqService.getFriendCount()))
+    this.get('/friend/count', async () => Result.ok(await this.oicqService.getFriendCount()))
 
     this.get('/group/list', this.queryGroupList)
   }
@@ -46,7 +107,7 @@ export class OicqController extends ApiController {
     pageNo = !pageNo ? 1 : Number.parseInt(pageNo)
     pageSize = !pageSize ? 10 : Number.parseInt(pageSize)
 
-    let groupList = Bot.getGroupMap?.() || Bot.getGroupList()
+    let groupList = await resolveIterable(Bot.getGroupMap?.() || Bot.getGroupList?.())
     let list = []
     let filter = (_) => true
     // 根据 group_id 模糊查询
@@ -83,10 +144,15 @@ export class OicqController extends ApiController {
 
   async queryFriendList(req) {
     let {pageNo, pageSize, user_id, query_qq, query_name} = req.query
-    pageNo = !pageNo ? 1 : Number.parseInt(pageNo)
-    pageSize = !pageSize ? 10 : Number.parseInt(pageSize)
+    pageNo = Number.parseInt(pageNo) || 1
+    pageSize = Number.parseInt(pageSize) || 10
 
-    let friendList = Bot.getFriendMap?.() || Bot.getFriendList()
+    // 兼容不同适配器：getFriendMap 可能是同步 Map，也可能是异步 Promise（如 ComWeChat）。
+    // 统一 await + 迭代守卫收敛成数组（resolveIterable 内部已 try/catch 降级），避免「xx is not iterable」。
+    const names = loadLumiNames()
+    let friendList = resolveIterable(typeof Bot.getFriendMap === 'function' ? Bot.getFriendMap() : null)
+      .map((item) => withLumiName(item, names))
+
     let list = []
     let filter = (_) => true
     // 根据 qq 模糊查询
@@ -111,7 +177,7 @@ export class OicqController extends ApiController {
       filter = (item) => userId.includes(item.user_id)
     }
 
-    for (let [, item] of friendList) {
+    for (let item of friendList) {
       if (filter(item)) {
         list.push(item)
       }

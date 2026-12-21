@@ -1,5 +1,5 @@
-import {autowired, Result} from '#guoba.framework'
-import {ApiController} from '#guoba.platform'
+import {autowired, Result} from '#ying.framework'
+import {ApiController} from '#ying.platform'
 
 /**
  * 游戏签到数据接口
@@ -15,12 +15,14 @@ export default class SignController extends ApiController {
 
   wavesSignService = autowired('wavesSignService')
 
+  gameSignService = autowired('gameSignService')
+
   opsService = autowired('accountOpsService')
 
   healthService = autowired('signHealthService')
 
-  constructor(guobaApp) {
-    super('/admin/sign', guobaApp)
+  constructor(yingApp) {
+    super('/admin/sign', yingApp)
     this._hits = new Map()
   }
 
@@ -35,8 +37,12 @@ export default class SignController extends ApiController {
     this.get('/waves/overview', this.wavesOverview)
     this.get('/waves/records', this.wavesRecords)
     this.get('/waves/day/:date', this.wavesDay)
+    this.get('/ledger/:game/overview', this.ledgerOverview)
+    this.get('/ledger/:game/records', this.ledgerRecords)
+    this.get('/ledger/:game/day/:date', this.ledgerDay)
     this.get('/health', this.health)
     this.post('/health/check', this.healthCheck)
+    this.get('/realtime', this.realtime)
   }
 
   /* ------------------------------ 写操作工具 ------------------------------ */
@@ -217,6 +223,52 @@ export default class SignController extends ApiController {
     return Result.ok(data.available ? data : {...data, userList: []})
   }
 
+  /* ---------------------- 终末地 / 异环签到（签到台账） ---------------------- */
+
+  /** 台账游戏白名单，避免任意路径拼进插件目录 */
+  _ledgerGame(req) {
+    const game = String(req.params?.game || '').trim()
+    if (!this.gameSignService.games.includes(game)) {
+      return null
+    }
+    return game
+  }
+
+  async ledgerOverview(req) {
+    const game = this._ledgerGame(req)
+    if (!game) {
+      return Result.error('game 只能是 end / nte')
+    }
+    const days = Number(req.query?.days) || 14
+    return Result.ok(this.gameSignService.getOverview(game, days))
+  }
+
+  async ledgerRecords(req) {
+    const game = this._ledgerGame(req)
+    if (!game) {
+      return Result.error('game 只能是 end / nte')
+    }
+    const {date, q, ok, page, size} = req.query || {}
+    return Result.ok(
+      this.gameSignService.queryRecords(game, {
+        date: date ? String(date) : '',
+        q: q ? String(q) : '',
+        ok: ok ? String(ok) : '',
+        page: Number(page) || 1,
+        size: Number(size) || 20,
+      }),
+    )
+  }
+
+  async ledgerDay(req) {
+    const game = this._ledgerGame(req)
+    if (!game) {
+      return Result.error('game 只能是 end / nte')
+    }
+    const date = req.params?.date ? String(req.params.date) : ''
+    return Result.ok(this.gameSignService.getDay(game, date))
+  }
+
   /* ------------------------------ 健康度 + 告警 ------------------------------ */
 
   async health() {
@@ -233,5 +285,12 @@ export default class SignController extends ApiController {
     }
     const snapshot = await this.healthService.evaluate({notify: true})
     return Result.ok({...snapshot, requestedNotify: true})
+  }
+
+  /* ------------------------------ 实时看板 ------------------------------ */
+
+  /** 实时签到看板（Lotus /lotus/checkin 同源 iframe 链接） */
+  async realtime() {
+    return Result.ok(this.signService.getRealtimeDashboard())
   }
 }

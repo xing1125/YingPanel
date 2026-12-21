@@ -1,6 +1,6 @@
 import path from 'path'
-import {YamlReader, GuobaError} from "#guoba.framework";
-import {_paths} from "#guoba.platform";
+import {YamlReader, YingError} from "#ying.framework";
+import {_paths} from "#ying.platform";
 
 export const configReader = new Map()
 
@@ -13,7 +13,7 @@ export function getConfigReader(key, configFile) {
       reader = new YamlReader(filePath, true)
       configReader.set(key, reader)
     } else {
-      throw new GuobaError(`没有找到配置文件：${key}`)
+      throw new YingError(`没有找到配置文件：${key}`)
     }
   }
   return reader

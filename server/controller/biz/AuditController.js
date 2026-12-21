@@ -1,5 +1,5 @@
-import {autowired, Result} from '#guoba.framework'
-import {ApiController} from '#guoba.platform'
+import {autowired, Result} from '#ying.framework'
+import {ApiController} from '#ying.platform'
 
 /**
  * 审计日志接口（RBAC 阶段 3）
@@ -14,8 +14,8 @@ export default class AuditController extends ApiController {
 
   dbService = autowired('dbService')
 
-  constructor(guobaApp) {
-    super('/admin/audit', guobaApp)
+  constructor(yingApp) {
+    super('/admin/audit', yingApp)
   }
 
   registerRouters() {

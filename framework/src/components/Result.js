@@ -34,11 +34,30 @@ export default class Result {
   }
 
   /**
+   * 内部异常原文脱敏：Controller 常用 Result.error(e.message) 回显错误，
+   * 可能把绝对路径、堆栈、SQL、模块解析错误泄露给前端。这里识别明确的技术特征
+   * 并替换为通用文案；业务错误文案（如"用户名或密码错误"）不含这些特征，原样保留。
+   */
+  static _sanitize(msg) {
+    if (typeof msg !== 'string') return msg
+    const TECH = /([A-Za-z]:[\\/]|node_modules[\\/]|\bat\s+\S+\s+\(|\bCannot find module\b|\bENOENT\b|\bEACCES\b|\bEADDRINUSE\b|\bECONNREFUSED\b|\bSQLITE_\w+\b|\bno such table\b|\bno such column\b|\bSELECT\s+.+\s+FROM\b|\bINSERT\s+INTO\b|\bSyntaxError\b|\bTypeError\b|\bReferenceError\b|\bUnexpected token\b)/
+    if (!TECH.test(msg)) return msg
+    try { globalThis.logger?.warn?.(`[Result] 已脱敏内部异常：${msg.slice(0, 300)}`) } catch {}
+    return '操作失败，详情请查看 Bot 运行日志'
+  }
+
+  /** 公开别名：SSE/服务层等非 Result.error 路径复用同一脱敏规则 */
+  static sanitize(msg) {
+    return Result._sanitize(msg)
+  }
+
+  /**
    * 错误
    * @static
    * @returns {Result}
    */
   static error(...args) {
+    const S = Result._sanitize
     switch (args.length) {
       // Result.error(code)
       // Result.error(reason)
@@ -46,30 +65,31 @@ export default class Result {
         if (typeof args[0] === 'number') {
           return new Result(args[0], {}, 'error')
         } else {
-          return new Result(-1, {}, args[0])
+          return new Result(-1, {}, S(args[0]))
         }
       // Result.error(code, reason)
       // Result.error(reason, result)
       // Result.error(reason, httpStatus)
       case 2:
         if (typeof args[0] === 'number') {
-          return new Result(args[0], {}, args[1] ?? 'error')
+          return new Result(args[0], {}, S(args[1] ?? 'error'))
         } else if (typeof args[1] === 'number') {
-          return new Result(-1, {}, args[0], args[1])
+          return new Result(-1, {}, S(args[0]), args[1])
         } else {
-          return new Result(-1, args[1], args[0])
+          return new Result(-1, args[1], S(args[0]))
         }
       // Result.error(code, reason, result)
       // Result.error(reason, result, httpStatus)
       case 3:
         if (typeof args[0] === 'number') {
-          return new Result(args[0], args[1], args[2])
+          return new Result(args[0], args[1], S(args[2]))
         } else {
-          return new Result(-1, args[0], args[1], args[2])
+          // args[0]=result, args[1]=message, args[2]=httpStatus
+          return new Result(-1, args[0], S(args[1]), args[2])
         }
       // Result.error(code, reason, result, httpStatus)
       case 4:
-        return new Result(args[0], args[1], args[2], args[3])
+        return new Result(args[0], args[1], S(args[2]), args[3])
     }
   }
 

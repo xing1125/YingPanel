@@ -1,0 +1,40 @@
+/* ============================================================
+   定时任务页 · 操作列按钮错位修复（2026-12-08）
+   问题：任务列表「操作」列有 4 个 small 按钮（立即执行/编辑/停用/删除），
+         Ant Table 该列 width:250 放不下 → 最后一个「删除」被挤到第二行，
+         行高固定 → 视觉重叠。
+   修法：纯 CSS。不猜具体 class，用 :has() 找"含多个按钮的最小容器"，
+         强制 flex 一行排开。不碰 DOM / Vue bundle / 交互逻辑。
+   回退：删掉 index.html 里对本文件的 <link> 即可。
+   ============================================================ */
+
+/* ① 单元格本身：不换行（后代按钮，不限直接子元素） */
+.ant-table-cell:has(.ant-btn ~ .ant-btn) {
+  white-space: nowrap !important;
+}
+
+/* ② 关键：antd Table 自定义 cell 会包一层 cell 容器，
+   找到"直接含多个按钮"的那个容器，强制 flex 不换行。
+   用 :has 精确命中，不用具体 class，抗版本变化。 */
+.ant-table-cell *:has(> .ant-btn ~ .ant-btn) {
+  display: inline-flex !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  gap: 6px !important;
+  white-space: nowrap !important;
+}
+
+/* ③ 兜底：所有 small 按钮之间给间距，且自身不换行 */
+.ant-table-cell .ant-btn {
+  white-space: nowrap !important;
+  flex: 0 0 auto !important;
+}
+.ant-table-cell .ant-btn + .ant-btn {
+  margin-left: 6px !important;
+}
+
+/* ④ 撑开操作列：含 danger 删除按钮的单元格给最小宽度，
+   防止被 colgroup 的 250px 压扁 */
+.ant-table-cell:has(.ant-btn-dangerous) {
+  min-width: 268px !important;
+}

@@ -1,6 +1,6 @@
-import {autowired, Result} from '#guoba.framework'
-import {ApiController} from '#guoba.platform'
-import {sleep} from '#guoba.utils'
+import {autowired, Result} from '#ying.framework'
+import {ApiController} from '#ying.platform'
+import {sleep} from '#ying.utils'
 
 /**
  * 系统相关
@@ -10,8 +10,20 @@ export class SystemController extends ApiController {
   systemService = autowired('systemService')
   dbService = autowired('dbService')
 
-  constructor(guobaApp) {
-    super('/sys', guobaApp)
+  constructor(yingApp) {
+    super('/sys', yingApp)
+    this._hits = new Map()
+  }
+
+  /** 简易限流：同 action + IP 在窗口内最多 times 次 */
+  _rateLimit(req, action, times = 3, windowMs = 60_000) {
+    const key = `${action}:${req.ip || req.socket?.remoteAddress || 'unknown'}`
+    const now = Date.now()
+    const list = (this._hits.get(key) || []).filter((t) => now - t < windowMs)
+    if (list.length >= times) return false
+    list.push(now)
+    this._hits.set(key, list)
+    return true
   }
 
   /** 写审计 */
@@ -38,9 +50,14 @@ export class SystemController extends ApiController {
   }
 
   async doRestartGuoba(req) {
-    this._audit(req, 'system.restart', 'guoba')
-    if (Guoba && Guoba.reload) {
-      await Promise.any([Guoba.reload(), sleep(500)])
+    if (!this._rateLimit(req, 'sys.restart', 2, 120_000)) return Result.error('操作过于频繁，请稍后再试')
+    this._audit(req, 'system.restart', 'ying')
+    if (Ying && Ying.reload) {
+      const r = await Promise.any([Ying.reload(), sleep(500)])
+      // TRSS 共享端口模式下无法热重载（会关掉 Bot 主 server），reload 会拦截并返回 shared
+      if (r && r.shared) {
+        return Result.error('当前为共享端口模式，不支持热重载。请重启 Bot（pm2 restart TRSS-Yunzai）使改动生效')
+      }
       return Result.ok({}, '荧后台重启成功~')
     } else {
       return Result.error({}, '荧后台服务异常，请手动重启！')

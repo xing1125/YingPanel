@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>在场人物 · 荧</title>
+<link rel="stylesheet" href="/guoba/lumi-memory/theme.css">
+<script src="/guoba/lumi-memory/theme-sync.js" defer></script>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <div class="kicker">Who Is Here · 在场人物</div>
+      <h1>她认得谁，记得些什么</h1>
+      <div class="sub" id="sub">读取中…</div>
+    </div>
+    <div class="head-actions"><button class="btn" onclick="load()">刷新</button></div>
+  </div>
+
+  <div class="stats" id="stats"></div>
+
+  <div class="note">
+    插件侧「在场人物锚点」的只读镜像：群聊每轮，她拿到「当前说话人 + 被点名的人」的名字和记忆关键词，用来认人、认转述、把记忆归到对的人头上。
+    只给关键词不给整张档案；没被点名的人不会列出。
+  </div>
+
+  <div class="toolbar">
+    <div class="search"><input id="q" type="search" placeholder="搜索姓名 / ID / 关键词…" oninput="render()"></div>
+    <div class="filter" id="hintFilter"></div>
+    <span class="result-count" id="count"></span>
+  </div>
+
+  <div class="grid" id="grid"><div class="empty"><div class="big">读取中…</div></div></div>
+</div>
+<script>
+const $ = (id) => document.getElementById(id)
+const TOKEN_KEY = 'LUMI__TOKEN__PLAIN'
+let ROWS = []
+let HINT = 'all'
+
+function el (tag, cls, text) {
+  const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n
+}
+function stat (v, l, cls) {
+  const s = el('div', 'stat' + (cls ? ' ' + cls : '')); s.append(el('div', 'v', String(v)), el('div', 'l', l)); return s
+}
+
+async function load () {
+  const grid = $('grid')
+  grid.innerHTML = '<div class="empty"><div class="big">读取中…</div></div>'
+  try {
+    const token = localStorage.getItem(TOKEN_KEY) || ''
+    const res = await fetch('/guoba/api/admin/lumi/memory/who', {
+      credentials: 'same-origin', cache: 'no-store', headers: token ? { 'guoba-access-token': token } : {}
+    })
+    const json = await res.json().catch(() => ({}))
+    if (!res.ok || json.ok !== true) throw new Error(json.error || json.message || `HTTP ${res.status}`)
+    const d = json.result || json.data || {}
+    ROWS = Array.isArray(d.rows) ? d.rows : []
+    renderAll(d)
+  } catch (e) {
+    grid.innerHTML = ''
+    const x = el('div', 'empty err'); x.append(el('div', 'big', '读取失败'), el('div', 'small', e.message || String(e))); grid.append(x)
+  }
+}
+
+function renderAll (d) {
+  $('sub').textContent = `${d.total || 0} 个人有记忆 · ${d.withHints || 0} 人有可注入关键词`
+  const stats = $('stats'); stats.innerHTML = ''
+  stats.append(stat(d.total || 0, '有记忆的人', 'accent'))
+  stats.append(stat(d.withHints || 0, '有关键词', 'ok'))
+  const factSum = ROWS.reduce((a, r) => a + (r.facts || 0), 0)
+  stats.append(stat(factSum, '事实条目合计'))
+  const hintSum = ROWS.reduce((a, r) => a + ((r.hints || []).length), 0)
+  stats.append(stat(hintSum, '关键词合计'))
+
+  const f = $('hintFilter'); f.innerHTML = ''
+  const mk = (key, label) => { const c = el('button', 'chip' + (HINT === key ? ' on' : ''), label); c.onclick = () => { HINT = key; renderAll(d) }; f.append(c) }
+  mk('all', `全部 ${ROWS.length}`)
+  mk('hints', `有关键词 ${ROWS.filter((r) => (r.hints || []).length).length}`)
+  mk('none', `无关键词 ${ROWS.filter((r) => !(r.hints || []).length).length}`)
+  render()
+}
+
+function render () {
+  const q = $('q').value.trim().toLowerCase()
+  let rows = ROWS.filter((r) => HINT === 'all' || (HINT === 'hints' ? (r.hints || []).length > 0 : !(r.hints || []).length))
+  if (q) rows = rows.filter((r) => [r.name, r.key, r.uid, ...(r.hints || [])].join(' ').toLowerCase().includes(q))
+  $('count').textContent = `显示 ${rows.length} / ${ROWS.length}`
+  const grid = $('grid'); grid.innerHTML = ''
+  if (!rows.length) {
+    const e = el('div', 'empty'); e.append(el('div', 'big', q || HINT !== 'all' ? '没有匹配的人' : '还没有人留下记忆'), el('div', 'small', '换个关键词，或清除筛选。')); grid.append(e); return
+  }
+  for (const r of rows) {
+    const card = el('div', 'card')
+    const head = el('div', 'card-head')
+    const left = el('div', 'stack')
+    left.append(el('div', 'nm', r.name || r.key), el('div', 'id', r.uid || r.key))
+    head.append(left)
+    card.append(head)
+    const meta = el('div', 'card-meta')
+    meta.append(el('span', 'tag muted', `事实 ${r.facts || 0}`), document.createTextNode(' '), el('span', 'tag muted', `未完 ${r.loops || 0}`))
+    card.append(meta)
+    if ((r.hints || []).length) {
+      const tags = el('div', 'tags')
+      for (const h of r.hints) tags.append(el('span', 'tag', h))
+      card.append(tags)
+    }
+    grid.append(card)
+  }
+}
+load()
+</script>
+</body>
+</html>

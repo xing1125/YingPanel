@@ -62,66 +62,9 @@ export const baseConfig = {
       bottomHelpMessage: '是否监听配置文件、插件文件的变化',
       component: 'Switch',
     },
-    {
-      field: 'update_time',
-      label: '自动更新时间',
-      bottomHelpMessage: '启动超过指定时间后更新',
-      component: 'InputNumber',
-      componentProps: {
-        min: 0,
-        placeholder: '（分钟）',
-      },
-    },
-    {
-      field: 'restart_time',
-      label: '自动重启时间',
-      bottomHelpMessage: '启动超过指定时间后重启',
-      component: 'InputNumber',
-      componentProps: {
-        min: 0,
-        placeholder: '（分钟）',
-      },
-    },
-    {
-      field: 'update_cron',
-      label: '定时更新cron',
-      bottomHelpMessage: '在指定的时间更新',
-      component: 'EasyCron',
-      componentProps: {
-        multiple: true,
-        placeholder: '请输入或选择Cron表达式',
-      },
-    },
-    {
-      field: 'restart_cron',
-      label: '定时重启cron',
-      bottomHelpMessage: '在指定的时间重启',
-      component: 'EasyCron',
-      componentProps: {
-        multiple: true,
-        placeholder: '请输入或选择Cron表达式',
-      },
-    },
-    {
-      field: 'stop_cron',
-      label: '定时关机cron',
-      bottomHelpMessage: '在指定的时间关机',
-      component: 'EasyCron',
-      componentProps: {
-        multiple: true,
-        placeholder: '请输入或选择Cron表达式',
-      },
-    },
-    {
-      field: 'start_cron',
-      label: '定时开机cron',
-      bottomHelpMessage: '在指定的时间开机',
-      component: 'EasyCron',
-      componentProps: {
-        multiple: true,
-        placeholder: '请输入或选择Cron表达式',
-      },
-    },
+    // 2026-12-03：以下 6 项为死配置，已从 schema 移除（代码零读取）：
+    //   update_time / restart_time / update_cron / restart_cron / stop_cron / start_cron
+    // Guoba 的 CronService 读 config/application.yaml，不消费这些字段。
     {
       field: 'cache_group_member',
       label: '缓存群成员列表',

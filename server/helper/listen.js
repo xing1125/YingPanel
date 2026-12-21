@@ -1,6 +1,6 @@
 import fetch from 'node-fetch'
-import {sleep} from '#guoba.utils'
-import {_paths} from '#guoba.platform'
+import {sleep} from '#ying.utils'
+import {_paths} from '#ying.platform'
 
 export function listen(app, port) {
   return new Promise((resolve, reject) => {
@@ -18,7 +18,7 @@ export function listen(app, port) {
         throw error
       }
       if (num <= left) {
-        logger.mark(`[Guoba] 端口号 ${port} 已被占用，正在进行第 ${num++} 次重试…`)
+        logger.mark(`[荧] 端口号 ${port} 已被占用，正在进行第 ${num++} 次重试…`)
         try {
           await Promise.race([
             fetch(`http://localhost:${port}${_paths.server.realMountPrefix}/api/helper/release_port`, {method: 'DELETE'}),
@@ -29,7 +29,7 @@ export function listen(app, port) {
           server.listen(port)
         }
       } else {
-        reject(`[Guoba] 启动失败，端口号 ${port} 被占用，请尝试关闭该端口或更换锅巴的端口号`)
+        reject(`[荧] 启动失败，端口号 ${port} 被占用，请尝试关闭该端口或更换荧的端口号`)
       }
     })
   })

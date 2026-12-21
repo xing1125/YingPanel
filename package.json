@@ -7,12 +7,12 @@
   "main": "index.js",
   "scripts": {},
   "imports": {
-    "#guoba.platform": "./models/platform.js",
-    "#guoba.utils": "./models/utils.js",
-    "#guoba.libs": "./models/libs.js",
-    "#guoba.adapter": "./adapter/index.js",
-    "#guoba.framework": "./framework/index.js",
-    "#guoba.framework.utils": "./framework/src/utils/common.js"
+    "#ying.platform": "./models/platform.js",
+    "#ying.utils": "./models/utils.js",
+    "#ying.libs": "./models/libs.js",
+    "#ying.adapter": "./adapter/index.js",
+    "#ying.framework": "./framework/index.js",
+    "#ying.framework.utils": "./framework/src/utils/common.js"
   },
   "dependencies": {
     "better-sqlite3": "^13.0.3",
@@ -22,7 +22,7 @@
     "multer": "2.1.1"
   },
   "keywords": [
-    "锅巴",
+    "荧",
     "Guoba",
     "Guoba-Plugin",
     "喵崽",

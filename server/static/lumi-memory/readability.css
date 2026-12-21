@@ -1,0 +1,50 @@
+/* 记忆域可读性补丁（2026-12-02）
+   问题：打包组件里有一批 10-11px + --ui-dim-2(#6f8fa8/#4f6485) 的辅助文字，
+   在浅色背景上对比度不足 4.5:1（WCAG AA 底线），截图里"看不清"。
+   做法：外挂 CSS 覆盖，用相同的 data-v 作用域选择器；不动 bundle（可回滚）。
+   只提字号和对比度，不改布局结构、不改颜色语义。 */
+
+/* ── MemoryTab（记忆 tab）：辅助文字 10/11px → 12px，提到 --ui-dim ── */
+.mt-flow__tm[data-v-aae64c34],
+.mt-flow__who[data-v-aae64c34],
+.mt-watch__meta[data-v-aae64c34],
+.mt-watch__ix[data-v-aae64c34],
+.mt-watch__src[data-v-aae64c34],
+.mt-watch__day[data-v-aae64c34],
+.mt-blanks__note[data-v-aae64c34] {
+  font-size: 12px;
+  color: var(--ui-dim, #5a6f92);
+}
+.mt-flow__keep span[data-v-aae64c34],
+.mt-watch__why-k[data-v-aae64c34],
+.mt-flow__cat[data-v-aae64c34] {
+  font-size: 11px;
+}
+
+/* "留存 x% · 半衰 N天" 这类无类名的 em/span 辅助文字：在 mt-flow 区域内统一提 */
+.mt-flow[data-v-aae64c34] em,
+.mt-flow[data-v-aae64c34] span:not([class]) {
+  font-size: 11.5px !important;
+  color: var(--ui-dim, #5a6f92) !important;
+}
+
+/* 今日横幅：让整条主线更清晰（原来是淡色小字压在浅底上） */
+.mt-today[data-v-aae64c34],
+.mt-today__in[data-v-aae64c34] {
+  font-size: 13px;
+}
+.mt-today__v[data-v-aae64c34] {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* ── CheckTab（体检 tab）：报告辅助文字 ── */
+.lm-reports__hint[data-v-d1b62fd7],
+.lm-reports__meta[data-v-d1b62fd7],
+.lm-reports__at[data-v-d1b62fd7],
+.lm-meta[data-v-d1b62fd7] {
+  font-size: 12px;
+  color: var(--ui-dim, #5a6f92);
+}
+
+/* 深色主题：--ui-dim 在深底下够亮，无需额外覆盖；只保留字号提升 */

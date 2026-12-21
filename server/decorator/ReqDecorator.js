@@ -1,6 +1,6 @@
 import jwt from 'jsonwebtoken'
-import {Decorator, GuobaError} from '#guoba.framework'
-import {Constant} from '#guoba.platform'
+import {Decorator, YingError} from '#ying.framework'
+import {Constant} from '#ying.platform'
 
 /**
  * 请求装饰器，解析token等操作
@@ -25,7 +25,7 @@ export default class ReqDecorator extends Decorator {
     // TODO 获取当前登录用户信息
     req.getUser = function () {
       let token = req.getToken()
-      if (!token) throw new GuobaError('登录态失效')
+      if (!token) throw new YingError('登录态失效')
     }
   }
 }

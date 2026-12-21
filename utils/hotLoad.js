@@ -15,7 +15,7 @@ const hotLoadMap = new Map()
  */
 export function createHotLoad(paths, options) {
   let {wait = 100, immediate = false, watchOptions} = options
-  let id = lodash.uniqueId('guoba-hot-load-')
+  let id = lodash.uniqueId('ying-hot-load-')
   let handler = wait === 0 ? watchHandler : lodash.debounce(watchHandler, wait)
   let bindHandler = handler.bind(options)
   if (immediate) watchHandler.call(options, 'immediate', paths)

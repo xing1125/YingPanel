@@ -1,5 +1,5 @@
-import {autowired, Result} from '#guoba.framework'
-import {ApiController} from '#guoba.platform'
+import {autowired, Result} from '#ying.framework'
+import {ApiController} from '#ying.platform'
 
 /**
  * 插件数据管理接口
@@ -8,15 +8,18 @@ import {ApiController} from '#guoba.platform'
  *   - Redis 键（命名空间 / 键列表 / 值 / 写入 / 删除 / TTL / 备份恢复）
  *   - 插件 data 目录下的数据文件（浏览 / 读取 / 写入 / 备份恢复）
  *
- * 所有写操作必须带 confirm:true，且写入前自动备份。
+ * 护栏约定：所有写操作都有限流 + 审计（service 层落 audit_log）；
+ * 删除/清前缀类额外强制 body.confirm=true（前端走 GConfirmModal）。
+ * 覆盖写（setKey/saveFile）与备份恢复虽会改动数据，但写入前 service 层自动留备份，
+ * 且前端按操作类型分别确认，故控制器层不重复强制 confirm。
  */
 export default class PluginDataController extends ApiController {
 
   dataService = autowired('dataService')
   fileService = autowired('fileService')
 
-  constructor(guobaApp) {
-    super('/admin/data', guobaApp)
+  constructor(yingApp) {
+    super('/admin/data', yingApp)
     this._hits = new Map()
   }
 

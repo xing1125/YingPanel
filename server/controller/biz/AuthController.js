@@ -1,5 +1,5 @@
-import {autowired, Result} from '#guoba.framework'
-import {ApiController} from '#guoba.platform'
+import {autowired, Result} from '#ying.framework'
+import {ApiController} from '#ying.platform'
 
 /**
  * RBAC 用户 / 角色管理接口（挂在 /api/admin/auth 下，复用 TokenInterceptor 鉴权）。
@@ -10,8 +10,23 @@ export class AuthController extends ApiController {
   authService = autowired('authService')
   loginService = autowired('loginService')
 
-  constructor(guobaApp) {
-    super('/admin/auth', guobaApp)
+  constructor(yingApp) {
+    super('/admin/auth', yingApp)
+    this._hits = new Map()
+  }
+
+  /** 简易限流（账号/角色写操作） */
+  _rateLimit(req, action, times = 5, windowMs = 60_000) {
+    const key = `${action}:${req.ip || req.socket?.remoteAddress || 'unknown'}`
+    const now = Date.now()
+    const list = (this._hits.get(key) || []).filter((t) => now - t < windowMs)
+    if (list.length >= times) return false
+    list.push(now)
+    this._hits.set(key, list)
+    if (this._hits.size > 500) {
+      for (const [k, v] of this._hits) if (!v.some((t) => now - t < windowMs)) this._hits.delete(k)
+    }
+    return true
   }
 
   registerRouters() {
@@ -30,7 +45,7 @@ export class AuthController extends ApiController {
     this.post('/password', this.changePassword)
     // 登录日志
     this.get('/login-log', this.loginLog)
-    // 移动端访问链接（复刻 #锅巴登录 快捷通道）
+    // 移动端访问链接（复刻 #荧登录 快捷通道）
     this.post('/quick-link', this.quickLink)
   }
 
@@ -47,6 +62,7 @@ export class AuthController extends ApiController {
   }
 
   async createUser(req) {
+    if (!this._rateLimit(req, 'auth:create-user', 5)) return Result.error('操作过于频繁，请稍后再试')
     try {
       const user = this.authService.createUser(req.body || {})
       this._audit(req, 'auth:create-user', user.username)
@@ -67,6 +83,7 @@ export class AuthController extends ApiController {
   }
 
   async deleteUser(req) {
+    if (!this._rateLimit(req, 'auth:delete-user', 5)) return Result.error('操作过于频繁，请稍后再试')
     try {
       const id = req.params?.id
       const target = this.authService.db?.getUserById?.(id)
@@ -87,6 +104,7 @@ export class AuthController extends ApiController {
   }
 
   async upsertRole(req) {
+    if (!this._rateLimit(req, 'auth:upsert-role', 5)) return Result.error('操作过于频繁，请稍后再试')
     try {
       const role = this.authService.upsertRole(req.body || {})
       this._audit(req, 'auth:upsert-role', role.role)
@@ -97,6 +115,7 @@ export class AuthController extends ApiController {
   }
 
   async deleteRole(req) {
+    if (!this._rateLimit(req, 'auth:delete-role', 5)) return Result.error('操作过于频繁，请稍后再试')
     try {
       const role = decodeURIComponent(String(req.params?.role || ''))
       this.authService.deleteRole(role)
@@ -137,7 +156,7 @@ export class AuthController extends ApiController {
     }
   }
 
-  /** 生成移动端访问链接（与 #锅巴登录 同通道，快捷码 180s 有效，token 24h） */
+  /** 生成移动端访问链接（与 #荧登录 同通道，快捷码 180s 有效，token 24h） */
   async quickLink(req) {
     try {
       const username = this._actor(req) || 'admin'

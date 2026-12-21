@@ -1,4 +1,4 @@
-import {isV3, isV4, Restart} from '#guoba.adapter'
+import {isV3, isV4, Restart} from '#ying.adapter'
 
 /**
  * 执行重启
@@ -9,7 +9,7 @@ export function doRestart() {
     bot: {
       uin: 'stdin'
     },
-    logFnc: '[Guoba]'
+    logFnc: '[荧]'
   }
   if (isV3) {
     return new Restart(e).restart()
@@ -18,7 +18,7 @@ export function doRestart() {
     ins.e = e
     return ins.restart()
   } else {
-    logger.error('[Guoba] doRestart 执行失败，原因是版本不兼容')
+    logger.error('[荧] doRestart 执行失败，原因是版本不兼容')
     return false
   }
 }

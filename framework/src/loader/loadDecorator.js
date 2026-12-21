@@ -5,11 +5,11 @@ import {loadClass} from "../utils/common.js";
 
 /**
  * 加载全局装饰器
- * @param {GuobaApplication} guobaApp
+ * @param {YingApplication} yingApp
  * @return {Promise<*[]>}
  */
-export async function useDecorator(guobaApp) {
-  const {_args: {decorators}} = guobaApp
+export async function useDecorator(yingApp) {
+  const {_args: {decorators}} = yingApp
   if (!Array.isArray(decorators) || decorators.length === 0) {
     return []
   }
@@ -22,9 +22,9 @@ export async function useDecorator(guobaApp) {
     try {
       instances.push(new importItem(...(item.args ?? [])));
     } catch (e) {
-      logger.error(`[Guoba] load decorator error: ${chalk.red(path.basename(item.path))}`, e)
+      logger.error(`[荧] load decorator error: ${chalk.red(path.basename(item.path))}`, e)
     }
   }
-  guobaApp.globalDecorators = instances
+  yingApp.globalDecorators = instances
   return instances
 }

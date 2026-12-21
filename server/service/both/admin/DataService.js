@@ -1,4 +1,4 @@
-import {autowired, Service} from '#guoba.framework'
+import {autowired, Service} from '#ying.framework'
 
 /**
  * 插件数据管理服务（Redis 侧）

@@ -1,5 +1,5 @@
-import {autowired, Result} from '#guoba.framework'
-import {ApiController} from '#guoba.platform'
+import {autowired, Result} from '#ying.framework'
+import {ApiController} from '#ying.platform'
 
 /**
  * 运行日志中心接口（/api/admin/logs）
@@ -10,6 +10,7 @@ import {ApiController} from '#guoba.platform'
  *   GET  /summary                    今日错误数、最近一条错误、占用
  *   GET  /download?file              下载原始文件
  *   POST /clear  {file, confirm:true} 清空（写审计）
+ *   GET  /stream?file&from&level&q   SSE 实时流（增量推送新写入的日志行）
  *
  * 只读为主；清空需要 confirm 且限流，gz 归档拒绝清空。
  */
@@ -17,8 +18,8 @@ export default class LogController extends ApiController {
 
   logService = autowired('logService')
 
-  constructor(guobaApp) {
-    super('/admin/logs', guobaApp)
+  constructor(yingApp) {
+    super('/admin/logs', yingApp)
     this._hits = new Map()
   }
 
@@ -28,6 +29,7 @@ export default class LogController extends ApiController {
     this.get('/summary', this.summary)
     this.get('/download', this.download)
     this.post('/clear', this.clear)
+    this.get('/stream', this.stream)
   }
 
   _ctx(req) {
@@ -112,5 +114,83 @@ export default class LogController extends ApiController {
     } catch (e) {
       return Result.error(e.message)
     }
+  }
+
+  /**
+   * SSE 实时日志流。
+   * 先校验文件名（便于在写 SSE 头之前以普通错误响应返回），再写
+   * text/event-stream 头；每 15s 发一次心跳保活，文件增长时推送
+   * `data: {type:'entries',entries}`，被清空/轮转时推送 `{type:'reset'}`。
+   * 连接关闭（req close/aborted）时清理尾部监听器并结束响应。返回 Result.VOID
+   * 以保留 HTTP 连接（框架见到 VOID 不会调用 res.send）。
+   */
+  async stream(req, res) {
+    const file = String(req.query?.file || '')
+    const level = req.query?.level ? String(req.query.level) : ''
+    const q = req.query?.q ? String(req.query.q) : ''
+    const from = Number(req.query?.from) || 0
+
+    // 先校验，便于在写 SSE 头之前用普通错误响应返回
+    try {
+      this.logService.validateFile(file)
+    } catch (e) {
+      return Result.error(e.message)
+    }
+
+    res.writeHead(200, {
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'no-cache, no-transform',
+      Connection: 'keep-alive',
+      'X-Accel-Buffering': 'no',
+    })
+    // 关闭底层超时，避免长连接被服务端掐断
+    if (req.socket && typeof req.socket.setTimeout === 'function') {
+      req.socket.setTimeout(0)
+    }
+    if (typeof res.setTimeout === 'function') {
+      res.setTimeout(0)
+    }
+    res.write('retry: 3000\n\n')
+    res.write(`data: ${JSON.stringify({ type: 'open', file, from })}\n\n`)
+
+    const send = (obj) => {
+      if (res.writableEnded) return
+      res.write(`data: ${JSON.stringify(obj)}\n\n`)
+    }
+
+    let tail
+    try {
+      tail = this.logService.createTail(file, { level, q, from }, {
+        onEntries: (entries) => send({ type: 'entries', entries }),
+        onReset: () => send({ type: 'reset' }),
+      })
+    } catch (e) {
+      send({ type: 'error', message: Result.sanitize(e.message || String(e)) })
+      res.end()
+      return Result.VOID
+    }
+
+    const heartbeat = setInterval(() => {
+      if (res.writableEnded) return
+      res.write(': ping\n\n')
+    }, 15000)
+
+    const cleanup = () => {
+      clearInterval(heartbeat)
+      try {
+        tail.stop()
+      } catch {
+        /* ignore */
+      }
+      try {
+        res.end()
+      } catch {
+        /* ignore */
+      }
+    }
+    req.on('close', cleanup)
+    req.on('aborted', cleanup)
+
+    return Result.VOID
   }
 }

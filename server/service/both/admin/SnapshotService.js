@@ -1,5 +1,5 @@
-import {Service, autowired} from '#guoba.framework'
-import {_paths} from '#guoba.platform'
+import {Service, autowired} from '#ying.framework'
+import {_paths} from '#ying.platform'
 import path from 'node:path'
 import fs from 'node:fs'
 
@@ -7,11 +7,10 @@ import fs from 'node:fs'
  * 每日快照采集
  *
  * 后台现有的数据都只有「当前值」：
- *   · YingAI/data/emotion/<gid>.json 只有一份 {mood, value, updatedAt}
  *   · miao:rank:* 是 Redis zset 的实时分数
- * 所以「情绪曲线」「战力榜历史趋势」这类时序图做不出来。
+ * 所以「战力榜历史趋势」这类时序图做不出来。
  *
- * 这里的做法很朴素：每小时醒一次，把当下的情绪 + 战力各拍一张照，
+ * 这里的做法很朴素：每小时醒一次，把当下的战力各拍一张照，
  * 落到 data/snapshots/<YYYY-MM-DD>.json —— 同一天就是覆盖，天然只留当天最后一次。
  * 只保留最近 KEEP_DAYS 天，超期的从旧开始删。
  *
@@ -27,7 +26,6 @@ const FILE_RE = /^\d{4}-\d{2}-\d{2}\.json$/
 
 export class SnapshotService extends Service {
 
-  yingMindService = autowired('yingMindService')
   rankService = autowired('rankService')
 
   constructor(app) {
@@ -36,7 +34,7 @@ export class SnapshotService extends Service {
     this._timer = null
   }
 
-  /** 由 GuobaApplication 挂载完成后调用（幂等） */
+  /** 由 YingApplication 挂载完成后调用（幂等） */
   start() {
     if (this._timer) return
     this._timer = setInterval(() => this._safeTake(), TICK_MS)
@@ -68,9 +66,8 @@ export class SnapshotService extends Service {
   async take(force = false) {
     fs.mkdirSync(this.dir, {recursive: true})
     const date = this._today()
-    const emotion = this._collectEmotion()
     const rank = await this._collectRank()
-    const snapshot = {date, takenAt: Date.now(), emotion, rank}
+    const snapshot = {date, takenAt: Date.now(), rank}
 
     // 原子写：先 tmp 再 rename，避免读到半截文件
     const file = path.join(this.dir, `${date}.json`)
@@ -79,26 +76,8 @@ export class SnapshotService extends Service {
     fs.renameSync(tmp, file)
 
     this._prune()
-    logger?.mark?.(`[Snapshot] 已采集 ${date}：情绪 ${emotion.length} 条 / 战力 ${rank.length} 群`)
+    logger?.mark?.(`[Snapshot] 已采集 ${date}：战力 ${rank.length} 群`)
     return snapshot
-  }
-
-  /** 情绪：直接借 YingMindService.groups() 的结果 */
-  _collectEmotion() {
-    try {
-      const list = this.yingMindService?.groups?.() || []
-      return list
-        .filter((g) => g?.gid)
-        .map((g) => ({
-          gid: String(g.gid),
-          name: g.name || '',
-          mood: g.mood || '',
-          value: Number(g.moodValue) || 0,
-        }))
-    } catch (e) {
-      logger?.warn?.(`[Snapshot] 情绪采集失败：${e.message}`)
-      return []
-    }
   }
 
   /** 战力：miao 的 zset 不可用时给空数组，不让整张快照失败 */
@@ -142,41 +121,6 @@ export class SnapshotService extends Service {
       count: files.length,
       latest: files.length ? this._summary(files[0]) : null,
     }
-  }
-
-  /**
-   * 情绪曲线：gid 为空取全站平均（每天一个点）
-   * @returns {{gid: string, days: number, points: Array, count: number}}
-   */
-  emotionTrend({gid = '', days = 30} = {}) {
-    const key = this._normGid(gid)
-    const points = []
-    for (const {date, data} of this._recent(days)) {
-      const rows = (data.emotion || []).filter((r) => r && (key ? String(r.gid) === key : true))
-      if (!rows.length) continue
-      if (key) {
-        const r = rows[0]
-        points.push({date, mood: r.mood || '', value: this._round1(r.value)})
-        continue
-      }
-      // 全站：情绪取当天出现最多的那个（并列取第一个），数值取所有群平均
-      const counter = new Map()
-      for (const r of rows) {
-        const mood = r.mood || ''
-        counter.set(mood, (counter.get(mood) || 0) + 1)
-      }
-      let mood = ''
-      let best = -1
-      for (const [m, c] of counter) {
-        if (c > best) {
-          best = c
-          mood = m
-        }
-      }
-      const sum = rows.reduce((s, r) => s + (Number(r.value) || 0), 0)
-      points.push({date, mood, value: this._round1(sum / rows.length)})
-    }
-    return {gid: key, days: this._clampDays(days), points, count: points.length}
   }
 
   /**
@@ -263,7 +207,6 @@ export class SnapshotService extends Service {
     return {
       date,
       takenAt: Number(data.takenAt) || 0,
-      emotionCount: (data.emotion || []).length,
       rankCount: (data.rank || []).length,
     }
   }

@@ -1,9 +1,9 @@
 import fs from 'fs'
 import path from 'path'
 import yaml from 'yaml'
-import {_paths} from '#guoba.platform'
+import {_paths} from '#ying.platform'
 
-import {Result, Service} from '#guoba.framework';
+import {Result, Service} from '#ying.framework';
 
 export default class IMiaoPluginService extends Service {
   constructor(app) {

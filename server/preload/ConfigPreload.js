@@ -1,13 +1,15 @@
 import lodash from "lodash";
-import {Preload} from "#guoba.framework";
-import {cfg, _version, Constant, _paths} from "#guoba.platform";
-import {isV3, isV4, yunzaiVersion} from '#guoba.adapter'
+import {Preload} from "#ying.framework";
+import {cfg, _version, Constant, _paths} from "#ying.platform";
+import {isV3, isV4, yunzaiVersion} from '#ying.adapter'
 
 // noinspection JSUnusedGlobalSymbols
 export default class ConfigPreload extends Preload {
   constructor(app) {
     const preloadName = '_app.guoba.preload.js'
-    const scriptSrc = `${_paths.server.realMountPrefix}/preload/${preloadName}`
+    // 对外一律用用户可见的挂载前缀（/guoba），别把 realMountPrefix（mock-root）漏进浏览器地址；
+    // /guoba/preload/... 会被 index.js 的挂载重写照常送到这里 */
+    const scriptSrc = `${cfg.serverMountPath.mountPrefix}/preload/${preloadName}`
     super(app, preloadName, scriptSrc);
     this.watchDynamicCfg()
   }

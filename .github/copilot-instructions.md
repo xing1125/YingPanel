@@ -1,4 +1,4 @@
-# Copilot 编码指南 — Guoba-Plugin（锅巴插件）
+# Copilot 编码指南 — Guoba-Plugin（荧插件）
 
 ## 项目概述
 
@@ -199,7 +199,7 @@ Yunzai-Bot 运行时提供以下全局对象，无需导入即可使用：
 | `plugin` | 插件基类（`apps/` 目录下的命令类继承此类） |
 | `segment` | 消息段构造工具（如 `segment.image(path)`） |
 | `Bot` / `global.Bot` | 机器人实例 |
-| `Guoba` | 锅巴插件全局实例 |
+| `Guoba` | 荧插件全局实例 |
 
 ## 命令处理（apps/ 目录）
 
@@ -213,7 +213,7 @@ export class MyCommand extends plugin {
       priority: 100,
       rule: [
         {
-          reg: '^#锅巴xxx$',     // 正则匹配消息
+          reg: '^#荧xxx$',     // 正则匹配消息
           fnc: 'methodName',     // 处理方法名
           permission: 'master',  // 权限：'master' 或空
         },

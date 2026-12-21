@@ -1,6 +1,6 @@
 import fs from 'fs'
 import path from 'path'
-import {_paths} from '#guoba.platform'
+import {_paths} from '#ying.platform'
 
 // 资源Set
 export const RES_SET = {

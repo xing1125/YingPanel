@@ -1,4 +1,4 @@
-import {RestController, Result} from '#guoba.framework'
+import {RestController, Result} from '#ying.framework'
 
 /** 错误处理 */
 export default class ErrorController extends RestController {

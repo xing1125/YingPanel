@@ -1,8 +1,8 @@
 import fs from 'fs'
 import path from 'path'
 import Database from 'better-sqlite3'
-import {Service} from '#guoba.framework'
-import {_paths} from '#guoba.platform'
+import {Service} from '#ying.framework'
+import {_paths} from '#ying.platform'
 
 /** 容错 JSON 解析（用于角色 menus/ops 等 TEXT 列） */
 function safeJson(str, fallback = null) {
@@ -233,10 +233,25 @@ export class DbService extends Service {
         last_status TEXT,
         last_msg    TEXT,
         runs        INTEGER NOT NULL DEFAULT 0,
-        fails       INTEGER NOT NULL DEFAULT 0
+        fails       INTEGER NOT NULL DEFAULT 0,
+        action      TEXT NOT NULL DEFAULT 'cmd',
+        payload     TEXT
       );
       CREATE INDEX IF NOT EXISTS idx_cron_enabled ON cron_task(enabled);
     `)
+    // 迁移：老库 cron_task 可能没有 action 列，补齐（默认 'cmd' 走原有指令逻辑）
+    try {
+      const cols = this._adminDb.prepare('PRAGMA table_info(cron_task)').all().map((r) => r.name)
+      if (!cols.includes('action')) {
+        this._adminDb.exec("ALTER TABLE cron_task ADD COLUMN action TEXT NOT NULL DEFAULT 'cmd'")
+      }
+      // payload（动作专属参数 JSON）：webhook 的 url/headers/body、script 的 command、service 的 name 等
+      if (!cols.includes('payload')) {
+        this._adminDb.exec('ALTER TABLE cron_task ADD COLUMN payload TEXT')
+      }
+    } catch (e) {
+      globalThis.logger?.warn?.(`[db] cron_task 迁移 action 列失败：${e?.message || e}`)
+    }
   }
 
   /* ------------------------------ 定时任务 ------------------------------ */
@@ -253,8 +268,8 @@ export class DbService extends Service {
     const now = new Date().toISOString()
     const info = this.getAdminDb()
       .prepare(
-        `INSERT INTO cron_task (name, cron, kind, target_id, target_name, cmd, deliver, enabled, created_by, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO cron_task (name, cron, kind, target_id, target_name, cmd, deliver, enabled, action, payload, created_by, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         String(t.name || ''),
@@ -265,6 +280,8 @@ export class DbService extends Service {
         String(t.cmd || ''),
         t.deliver === false ? 0 : 1,
         t.enabled === false ? 0 : 1,
+        String(t.action || 'cmd'),
+        String(t.payload || '{}'),
         String(t.createdBy || t.created_by || ''),
         now,
         now,
@@ -284,6 +301,8 @@ export class DbService extends Service {
       cmd: 'cmd',
       deliver: 'deliver',
       enabled: 'enabled',
+      action: 'action',
+      payload: 'payload',
     }
     const sets = []
     const args = []

@@ -1,10 +1,10 @@
 import path from 'path'
 import moment from 'moment'
 import child from 'child_process'
-import {Result} from '#guoba.framework'
-import {_paths, ApiController} from '#guoba.platform'
-import {isV2} from '#guoba.adapter'
-import {sleep} from '#guoba.utils'
+import {Result} from '#ying.framework'
+import {_paths, ApiController} from '#ying.platform'
+import {isV2} from '#ying.adapter'
+import {sleep} from '#ying.utils'
 import {ACTION_CODE, checkJsCompatibility, examplePath} from './child/constant.js'
 
 /**
@@ -39,7 +39,7 @@ export default class V2Transfer extends ApiController {
   log(l) {
     let time = moment().format('HH:mm:ss')
     this.status.logs.push(`[${time}] ` + l)
-    logger.mark('[Guoba] ' + l)
+    logger.mark('[荧] ' + l)
   }
 
   getTransferStatus() {

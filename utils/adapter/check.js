@@ -1,5 +1,5 @@
 import chalk from 'chalk'
-import {isV3, isV4} from '#guoba.adapter'
+import {isV3, isV4} from '#ying.adapter'
 
 export const needPackage = [
   'yaml',
@@ -21,7 +21,7 @@ export async function checkPackage() {
 }
 
 export function packageTips(error, pkgName) {
-  logger.mark('---- 锅巴启动失败 ----')
+  logger.mark('---- 荧启动失败 ----')
   let pack = pkgName
   if (!pack) {
     let match = error.stack.match(/Cannot find (?:package|module) '(.+?)'/)

@@ -1,1 +1,0 @@
-const GITHUB_URL="https://github.com/xing1125/guoba-plugin",GITEE_URL="https://gitee.com/wangzhicheng001/guoba-pluginfork",DOC_URL="https://vvbin.cn/doc-next/",SITE_URL="https://vvbin.cn/next/";export{DOC_URL as D,GITHUB_URL as G,SITE_URL as S,GITEE_URL as a};

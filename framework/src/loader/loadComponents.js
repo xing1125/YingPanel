@@ -4,11 +4,11 @@ import {instanceOf, loadClasses} from "../utils/common.js"
 
 /**
  * 加载所有组件
- * @param {GuobaApplication} guobaApp
+ * @param {YingApplication} yingApp
  * @return {Promise<void>}
  */
-export async function useComponents(guobaApp) {
-  const {_args: {componentPaths}} = guobaApp
+export async function useComponents(yingApp) {
+  const {_args: {componentPaths}} = yingApp
   if (!Array.isArray(componentPaths) && componentPaths.length === 0) {
     return
   }
@@ -32,7 +32,7 @@ export async function useComponents(guobaApp) {
     while (i < entries.length) {
       const [name, clazz] = entries[i];
       if (instanceOf(clazz, type)) {
-        instancesMap.set(lodash.camelCase(name), new clazz(guobaApp))
+        instancesMap.set(lodash.camelCase(name), new clazz(yingApp))
         entries.splice(i, 1);
       } else {
         i++

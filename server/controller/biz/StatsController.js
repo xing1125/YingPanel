@@ -1,5 +1,5 @@
-import {autowired, Result} from '#guoba.framework'
-import {ApiController} from '#guoba.platform'
+import {autowired, Result} from '#ying.framework'
+import {ApiController} from '#ying.platform'
 
 /**
  * 数据可视化接口（插件数据 / 群数据）
@@ -9,9 +9,10 @@ import {ApiController} from '#guoba.platform'
 export default class StatsController extends ApiController {
 
   statsService = autowired('statsService')
+  statsDailyService = autowired('statsDailyService')
 
-  constructor(guobaApp) {
-    super('/admin/stats', guobaApp)
+  constructor(yingApp) {
+    super('/admin/stats', yingApp)
   }
 
   registerRouters() {
@@ -20,6 +21,7 @@ export default class StatsController extends ApiController {
     this.get('/groups', this.groups)
     this.get('/group/:gid', this.groupDetail)
     this.get('/trend', this.trend)
+    this.get('/daily', this.daily)
     this.get('/games', this.games)
     this.get('/users', this.users)
     this.get('/user-hero', this.userHero)
@@ -109,6 +111,14 @@ export default class StatsController extends ApiController {
     const days = Number(req.query?.days) || 14
     const data = await this.statsService.getTrend(days)
     return Result.ok(data)
+  }
+
+  /** 日粒度快照明细（调试 / 历史图表；趋势本身已在 getTrend 里自动合并快照） */
+  async daily(req) {
+    const err = await this._guard()
+    if (err) return err
+    const days = Number(req.query?.days) || 60
+    return Result.ok({rows: this.statsDailyService.list(days)})
   }
 
   /** 游戏维度分布（缓存 / 档案） */

@@ -7,14 +7,14 @@ export async function init(rule) {
   await reload()
 
   rule['appRouter'] = {
-    reg: '^#?锅巴',
+    reg: '^#?荧',
     priority: 50,
-    describe: '#锅巴插件'
+    describe: '#荧插件'
   }
-  apps.push((await import('../../apps/login.js')).GuobaLogin)
+  apps.push((await import('../../apps/login.js')).YingLogin)
 
-  logger.mark(`[Guoba] 欢迎使用锅巴插件，当前版本：${pluginPackage.version}`)
-  logger.warn(`[Guoba] 检测到您使用的是V2版本的云崽，当前版本的锅巴仅支持“迁移至V3”功能！`)
+  logger.mark(`[荧] 欢迎使用荧插件，当前版本：${pluginPackage.version}`)
+  logger.warn(`[荧] 检测到您使用的是V2版本的云崽，当前版本的荧仅支持“迁移至V3”功能！`)
   return appRouter
 }
 

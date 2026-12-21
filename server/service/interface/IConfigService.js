@@ -1,4 +1,4 @@
-import {Result, Service} from '#guoba.framework';
+import {Result, Service} from '#ying.framework';
 
 export default class IConfigService extends Service {
   constructor(app) {

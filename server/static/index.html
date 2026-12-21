@@ -1,8 +1,167 @@
-<!doctype html><html lang="zh-Hans" id="htmlRoot"><head><script src="/guoba-plugin-mock-root/_app.config.js?v=2.4.9-1792687623659"></script><!--#GUO{PRELOAD_JS}BA#--><meta charset="UTF-8"/><meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1"/><meta name="renderer" content="webkit"/><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=0"/><title>YingPanel</title><link rel="icon" href="/guoba-plugin-mock-root/favicon.ico"/><script type="module" crossorigin src="/guoba-plugin-mock-root/assets/index.js"></script><link rel="stylesheet" crossorigin href="/guoba-plugin-mock-root/assets/index.css"><link disabled="disabled" id="__VITE_PLUGIN_THEME-ANTD_DARK_THEME_LINK__" rel="alternate stylesheet" href="/guoba-plugin-mock-root/assets/app-antd-dark-theme-style.e3b0c442.css"></head><body><script>(() => {
+<!doctype html><html lang="zh-Hans" id="htmlRoot"><head><script src="/guoba/_app.config.js?v=2.4.9-1795779675162"></script><!--#GUO{PRELOAD_JS}BA#--><meta charset="UTF-8"/><meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1"/><meta name="renderer" content="webkit"/><script>/* 部署自愈：旧标签页引用的哈希 chunk 被新版本替换后自动刷新。
+       2026-12-03：原来用 __chunkReloaded 一次性标志，旧标签页若已刷过一次，
+       再遇到 chunk 失败就不再自愈 → 白屏。改为时间窗去重。
+       2026-12-03 二改：加熔断。若 15 秒内已刷 3 次仍失败，说明不是陈旧 chunk
+       而是真的坏了，继续 reload 只会让用户看到「永远加载不出来」。
+       此时停止刷新，改为显示可读提示，把问题暴露出来而不是掩盖。 */
+      (function () {
+        var KEY = '__lumi_chunk_heal'
+        var WINDOW = 15000
+        var MAX = 3
+        function notice (msg) {
+          if (document.getElementById('__lumi_heal_notice__')) return
+          var n = document.createElement('div')
+          n.id = '__lumi_heal_notice__'
+          n.textContent = msg
+          n.style.cssText = 'position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:99999;' +
+            'font:13px/1.7 system-ui,sans-serif;color:#fff;background:#b45309;padding:10px 18px;' +
+            'border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.3);max-width:78vw'
+          ;(document.body || document.documentElement).appendChild(n)
+        }
+        function heal (why) {
+          var now = Date.now()
+          var rec = { t: 0, n: 0 }
+          try { rec = JSON.parse(sessionStorage.getItem(KEY) || '{}') || rec } catch (e) {}
+          if (!rec.t || now - rec.t > WINDOW) rec = { t: now, n: 0 }
+          rec.n++
+          rec.t = now
+          try { sessionStorage.setItem(KEY, JSON.stringify(rec)) } catch (e) {}
+          if (rec.n > MAX) {
+            notice('资源反复加载失败（' + rec.n + ' 次），已停止自动刷新。请按 Ctrl+Shift+R 强制刷新；若仍不行，检查控制台 Network 里 404 的文件。')
+            return
+          }
+          location.reload()
+        }
+        window.addEventListener('error', function (e) {
+          var t = e.target && e.target.tagName
+          if (t === 'SCRIPT' || t === 'LINK') heal('asset')
+        }, true)
+        window.addEventListener('unhandledrejection', function (e) {
+          var msg = String((e && e.reason && (e.reason.message || e.reason)) || '')
+          if (/Loading chunk|dynamically imported|Failed to fetch dynamically/i.test(msg)) heal('chunk')
+        })
+      })();
+      /* 白屏自愈：chunk 超时 / 运行时异常会让 Vue 挂不上，#app 就一直停在骨架屏或纯空白。
+         2026-12-03：线上出现过「强刷后整页白」「切页后整页白」，肉眼无法区分「还在加载」
+         和「已经废了」。这里做常驻巡检，只有确实空白才 reload，30 秒内最多一次防死循环。
+         判定刻意保守：有 layout / 表单 / 可点元素 / 足够文案，一律视为正常，
+         所以任何正常页面（含 board 页那种内容在 iframe 里的）都不会被误伤。 */
+      (function () {
+        var KEY = '__lumi_blank_heal_at'
+        var GAP = 3000
+        function inspect () {
+          var app = document.getElementById('app')
+          if (!app) return 'blank'
+          if (app.querySelector('.app-loading')) return 'loading'
+          if (app.querySelector('.ant-layout, form, input, button, .ant-result, .ant-spin')) return 'ok'
+          return (app.innerText || '').trim().length >= 30 ? 'ok' : 'blank'
+        }
+        function warn () {
+          var n = document.getElementById('__lumi_blank_warn__')
+          if (n) return
+          n = document.createElement('div')
+          n.id = '__lumi_blank_warn__'
+          n.textContent = '页面渲染异常，自动恢复未成功。请按 Ctrl+F5 强制刷新，或查看控制台报错。'
+          n.style.cssText = 'position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:99999;' +
+            'font:13px/1.6 system-ui,sans-serif;color:#fff;background:#c0392b;padding:8px 16px;' +
+            'border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,.25);max-width:80vw;transition:opacity .6s'
+          document.body.appendChild(n)
+          setTimeout(function () { n.style.opacity = '0'; setTimeout(function () { n.remove() }, 700) }, 9000)
+        }
+        function tick (bad, kind) {
+          if (document.hidden) return setTimeout(function () { tick(bad, kind) }, GAP)
+          var s = inspect()
+          if (s === 'ok') return setTimeout(function () { tick(0, '') }, GAP)
+          bad = s === kind ? bad + 1 : 1
+          // 已确定空白 → 2 轮（约 6 秒）就动手；仍在 loading → 给 5 轮（约 15 秒）留足慢网络余地
+          if (bad <= (s === 'loading' ? 5 : 2)) return setTimeout(function () { tick(bad, s) }, GAP)
+          var cnt = 0
+          try { cnt = Number(sessionStorage.getItem('__lumi_blank_heal_n') || 0) } catch (e) {}
+          // 本次会话已恢复过 2 次还是白 → 不再刷新，直接暴露问题，避免无限重载
+          if (cnt >= 2) { warn(); return }
+          var last = 0
+          try { last = Number(sessionStorage.getItem(KEY) || 0) } catch (e) {}
+          if (last && Date.now() - last < 30000) { warn(); return }
+          try {
+            sessionStorage.setItem(KEY, String(Date.now()))
+            sessionStorage.setItem('__lumi_blank_heal_n', String(cnt + 1))
+            var a = document.getElementById('app')
+            sessionStorage.setItem('__lumi_heal_probe', JSON.stringify({
+              s: s, bad: bad, round: cnt + 1, at: new Date().toISOString(),
+              hash: location.hash, ready: document.readyState,
+              txt: ((a && a.innerText) || '').trim().slice(0, 120),
+              kids: a ? Array.prototype.slice.call(a.children, 0, 6).map(function (c) { return c.className || c.tagName }) : [],
+            }))
+          } catch (e) {}
+          location.reload()
+        }
+        if (document.readyState === 'complete') setTimeout(function () { tick(0, '') }, 1500)
+        else window.addEventListener('load', function () { setTimeout(function () { tick(0, '') }, 1500) })
+      })();</script><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=0"/><title>荧 · LUMI</title><link rel="icon" href="/guoba/favicon.ico"/><script type="module" crossorigin src="/guoba/assets/index.C8z1Jl4Nying.js"></script><link rel="stylesheet" crossorigin href="/guoba/assets/index.DmDom1pk.css"><link disabled="disabled" id="__VITE_PLUGIN_THEME-ANTD_DARK_THEME_LINK__" rel="alternate stylesheet" href="/guoba/assets/app-antd-dark-theme-style.e3b0c442.css"></head><body><script>(() => {
         var htmlRoot = document.getElementById('htmlRoot');
         var theme = window.localStorage.getItem('__APP__DARK__MODE__');
         if (htmlRoot && theme) {
           htmlRoot.setAttribute('data-theme', theme);
           theme = htmlRoot = null;
         }
-      })();</script><div id="app"><style>html[data-theme=dark] .app-loading{background-color:#2c344a}html[data-theme=dark] .app-loading .app-loading-title{color:rgb(255 255 255 / 85%)}.app-loading{display:flex;width:100%;height:100%;justify-content:center;align-items:center;flex-direction:column;background-color:#f4f7f9}.app-loading .app-loading-wrap{position:absolute;top:50%;left:50%;display:flex;transform:translate3d(-50%,-50%,0);justify-content:center;align-items:center;flex-direction:column}.app-loading .dots{display:flex;padding:98px;justify-content:center;align-items:center}.app-loading .app-loading-title{display:flex;margin-top:30px;font-size:30px;color:rgb(0 0 0 / 85%);justify-content:center;align-items:center}.app-loading .app-loading-logo{display:block;width:90px;margin:0 auto;margin-bottom:20px}.dot{position:relative;display:inline-block;width:48px;height:48px;margin-top:30px;font-size:32px;transform:rotate(45deg);box-sizing:border-box;animation:antRotate 1.2s infinite linear}.dot i{position:absolute;display:block;width:20px;height:20px;background-color:#0065cc;border-radius:100%;opacity:30%;transform:scale(.75);animation:antSpinMove 1s infinite linear alternate;transform-origin:50% 50%}.dot i:first-child{top:0;left:0}.dot i:nth-child(2){top:0;right:0;animation-delay:.4s}.dot i:nth-child(3){right:0;bottom:0;animation-delay:.8s}.dot i:nth-child(4){bottom:0;left:0;animation-delay:1.2s}@keyframes antRotate{to{transform:rotate(405deg)}}@keyframes antSpinMove{to{opacity:100%}}</style><div class="app-loading"><div class="app-loading-wrap"><img src="/guoba-plugin-mock-root/resource/img/logo.png" class="app-loading-logo" alt="Logo"/><div class="app-loading-dots"><span class="dot dot-spin"><i></i><i></i><i></i><i></i></span></div><div class="app-loading-title">YingPanel</div></div></div></div></body></html>
+      })();</script><div id="app"><style>html[data-theme=dark] .app-loading{background-color:#2c344a}html[data-theme=dark] .app-loading .app-loading-title{color:rgb(255 255 255 / 85%)}.app-loading{display:flex;width:100%;height:100%;justify-content:center;align-items:center;flex-direction:column;background-color:#f4f7f9}.app-loading .app-loading-wrap{position:absolute;top:50%;left:50%;display:flex;transform:translate3d(-50%,-50%,0);justify-content:center;align-items:center;flex-direction:column}.app-loading .dots{display:flex;padding:98px;justify-content:center;align-items:center}.app-loading .app-loading-title{display:flex;margin-top:30px;font-size:30px;color:rgb(0 0 0 / 85%);justify-content:center;align-items:center}.app-loading .app-loading-logo{display:block;width:90px;margin:0 auto;margin-bottom:20px}.dot{position:relative;display:inline-block;width:48px;height:48px;margin-top:30px;font-size:32px;transform:rotate(45deg);box-sizing:border-box;animation:antRotate 1.2s infinite linear}.dot i{position:absolute;display:block;width:20px;height:20px;background-color:#0065cc;border-radius:100%;opacity:30%;transform:scale(.75);animation:antSpinMove 1s infinite linear alternate;transform-origin:50% 50%}.dot i:first-child{top:0;left:0}.dot i:nth-child(2){top:0;right:0;animation-delay:.4s}.dot i:nth-child(3){right:0;bottom:0;animation-delay:.8s}.dot i:nth-child(4){bottom:0;left:0;animation-delay:1.2s}@keyframes antRotate{to{transform:rotate(405deg)}}@keyframes antSpinMove{to{opacity:100%}}</style><div class="app-loading"><div class="app-loading-wrap"><img src="/guoba/resource/img/logo.png" class="app-loading-logo" alt="Logo"/><div class="app-loading-dots"><span class="dot dot-spin"><i></i><i></i><i></i><i></i></span></div><div class="app-loading-title">荧 · LUMI</div></div></div></div>
+<script>(function(){
+  /* 荧的构建标记：只读展示当前线上 build，排查「改了没生效」时不用翻日志 */
+  try{
+    var id='__lumi_build_badge__';
+    if(document.getElementById(id))return;
+    var token=localStorage.getItem('LUMI__TOKEN__PLAIN')||'';
+    if(!token)return;
+    fetch('/guoba/api/admin/lumi/memory/build',{credentials:'same-origin',cache:'no-store',headers:{'guoba-access-token':token}})
+      .then(function(r){return r.ok?r.json():null})
+      .then(function(j){
+        var b=j&&j.ok&&j.result&&j.result.build;
+        if(!b)return;
+        var n=document.createElement('div');
+        n.id=id;
+        n.textContent=b;
+        n.style.cssText='position:fixed;right:12px;bottom:5px;z-index:99999;font:9px/1.4 Consolas,monospace;color:#91a6b8;background:rgba(0,0,0,.18);padding:1px 6px;border-radius:6px;pointer-events:none;opacity:.38';
+        document.body.appendChild(n);
+      }).catch(function(){});
+  }catch(e){}
+})();</script>
+<!-- 生活层增强（今日主线 / 时间轴折叠 / 健康度）：原生 DOM 注入，不碰 Vue bundle -->
+<link rel="stylesheet" href="/guoba/lumi-memory/life-enhance.css">
+<script defer src="/guoba/lumi-memory/life-enhance.js"></script>
+<!-- 记忆域可读性补丁：辅助文字字号/对比度（外挂 CSS，不动 bundle） -->
+<link rel="stylesheet" href="/guoba/lumi-memory/readability.css">
+<!-- 记忆域 Tab 导航模块（数据驱动，A 平铺 / B 分组 可切，不碰打包 JS） -->
+<link rel="stylesheet" href="/guoba/lumi-memory/tabnav.css">
+<script defer src="/guoba/lumi-memory/tabnav.js"></script>
+<!-- LUMI 导航系统：四层导航统一状态记忆 / 切换反馈 / 键盘导航（外挂，不碰 bundle） -->
+<link rel="stylesheet" href="/guoba/lumi-memory/nav-system.css">
+<script defer src="/guoba/lumi-memory/nav-system.js"></script>
+<!-- L1 分组改名：读板块管理页配置的 groupTitles，替换顶栏显示文本（外挂，不碰 bundle） -->
+<script defer src="/guoba/lumi-memory/menu-rename.js"></script>
+<!-- 记忆体检：一个数据一张模块卡（外挂，不碰打包 JS） -->
+<link rel="stylesheet" href="/guoba/lumi-memory/hero-cards.css">
+<script defer src="/guoba/lumi-memory/hero-cards.js"></script>
+<!-- 学习成长徽标条（2026-12-05：体检 tab 首屏显示差分原则/压扁/老话题/网络自学，外挂不碰打包 JS） -->
+<link rel="stylesheet" href="/guoba/lumi-memory/growth-badge.css">
+<script defer src="/guoba/lumi-memory/growth-badge.js"></script>
+<!-- 记忆体检下方区块卡片化（视频/记忆流，纯 CSS 不碰交互） -->
+<link rel="stylesheet" href="/guoba/lumi-memory/section-cards.css">
+<!-- 生活页整体重构（回退时间轴淡化 / 统一卡片 / 视频按来源两栏） -->
+<link rel="stylesheet" href="/guoba/lumi-memory/life-refactor.css">
+<script defer src="/guoba/lumi-memory/life-refactor.js"></script>
+<!-- 概览页运行状态卡（perf.json 可视化，外挂不碰打包 JS） -->
+<script defer src="/guoba/lumi-memory/overview-perf.js"></script>
+<!-- 定时任务页操作列按钮错位修复（纯 CSS，不碰打包 JS；回退删此 link 即可） -->
+<link rel="stylesheet" href="/guoba/lumi-memory/scheduler-fix.css">
+<!-- 用户数据页重设计（KPI 五等分 / 卡片节奏 / 表格滚动，纯 CSS 不碰打包 JS） -->
+<link rel="stylesheet" href="/guoba/lumi-memory/users-redesign.css" id="lumi-users-redesign">
+<script>/* 排障开关：URL 带 ?no-redesign 时移除重设计样式，用来判断问题是否出在这层。
+     用法 http://localhost:2536/guoba/?no-redesign=1#/users-data */
+  if (/[?&]no-redesign/.test(location.search)) {
+    var _lr = document.getElementById('lumi-users-redesign')
+    if (_lr) _lr.remove()
+  }</script>
+<!-- Lumina 帮助菜单后台预览同步（外挂 CSS/JS，带版本参数绕过旧 chunk 缓存） -->
+<link rel="stylesheet" href="/guoba/lumi-memory/help-panel-override.css?v=20261219b">
+<script defer src="/guoba/lumi-memory/help-panel-override.js?v=20261219b"></script>
+</body></html>

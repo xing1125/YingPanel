@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>口吻与相处 · 荧</title>
+<link rel="stylesheet" href="/guoba/lumi-memory/theme.css">
+<style>
+  .st-card ul { margin: 7px 0 0; padding-left: 18px; }
+  .st-card li { font-size: 12.5px; color: var(--ink-2); margin: 3px 0; line-height: 1.55; }
+  .st-lbl { font-size: 11px; color: var(--accent); font-weight: 600; letter-spacing: .05em; margin-top: 12px; text-transform: uppercase; }
+  .st-card .id { margin-top: 4px; }
+</style>
+<script src="/guoba/lumi-memory/theme-sync.js" defer></script>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <div class="kicker">Style &amp; Insight · 口吻与相处</div>
+      <h1>和她聊久了，口吻和相处方式会慢慢长出来</h1>
+      <div class="sub" id="sub">读取中…</div>
+    </div>
+    <div class="head-actions"><button class="btn" onclick="load()">刷新</button></div>
+  </div>
+
+  <div class="stats" id="stats"></div>
+
+  <div class="note">
+    说话方式只沉淀「怎么说」（消息长短、标点、填充词、用梗）；相处经验只沉淀「怎么相处更好」（他累时少聊、喜欢被吐槽），都不写「说了什么」。
+    两者在同一次回顾里产出，默认 6 小时一次；空库说明还没聊出习惯，不是坏了。
+  </div>
+
+  <div class="toolbar">
+    <div class="search"><input id="q" type="search" placeholder="搜索对象 / ID…" oninput="render()"></div>
+    <div class="filter" id="sceneFilter"></div>
+    <span class="result-count" id="count"></span>
+  </div>
+
+  <div class="grid wide" id="list"><div class="empty"><div class="big">读取中…</div></div></div>
+</div>
+<script>
+const $ = (id) => document.getElementById(id)
+const TOKEN_KEY = 'LUMI__TOKEN__PLAIN'
+let ROWS = []
+let SCENE = 'all'
+
+function fmt (t) {
+  if (!t) return '—'
+  const d = new Date(Number(t)); const p = (n) => String(n).padStart(2, '0')
+  return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
+}
+function el (tag, cls, text) {
+  const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n
+}
+function stat (v, l, cls) {
+  const s = el('div', 'stat' + (cls ? ' ' + cls : '')); s.append(el('div', 'v', String(v)), el('div', 'l', l)); return s
+}
+
+async function load () {
+  const box = $('list')
+  box.innerHTML = '<div class="empty"><div class="big">读取中…</div></div>'
+  try {
+    const token = localStorage.getItem(TOKEN_KEY) || ''
+    const res = await fetch('/guoba/api/admin/lumi/memory/styles', {
+      credentials: 'same-origin', cache: 'no-store', headers: token ? { 'guoba-access-token': token } : {}
+    })
+    const json = await res.json().catch(() => ({}))
+    if (!res.ok || json.ok !== true) throw new Error(json.error || json.message || `HTTP ${res.status}`)
+    const d = json.result || json.data || {}
+    ROWS = Array.isArray(d.rows) ? d.rows : []
+    renderAll(d)
+  } catch (e) {
+    box.innerHTML = ''
+    const x = el('div', 'empty err'); x.append(el('div', 'big', '读取失败'), el('div', 'small', e.message || String(e))); box.append(x)
+  }
+}
+
+function renderAll (d) {
+  $('sub').textContent = `${d.total || 0} 个对象 · ${d.items || 0} 条说话习惯 · ${d.insightCount || 0} 条相处经验`
+  const stats = $('stats'); stats.innerHTML = ''
+  stats.append(stat(d.total || 0, '沉淀对象', 'accent'))
+  stats.append(stat(d.items || 0, '说话习惯'))
+  stats.append(stat(d.insightCount || 0, '相处经验', 'ok'))
+
+  const f = $('sceneFilter'); f.innerHTML = ''
+  const mk = (key, label) => { const c = el('button', 'chip' + (SCENE === key ? ' on' : ''), label); c.onclick = () => { SCENE = key; renderAll(d) }; f.append(c) }
+  mk('all', `全部 ${ROWS.length}`)
+  mk('group', `群 ${ROWS.filter((r) => r.scene === 'group').length}`)
+  mk('private', `私聊 ${ROWS.filter((r) => r.scene !== 'group').length}`)
+  render()
+}
+
+function render () {
+  const q = $('q').value.trim().toLowerCase()
+  let rows = ROWS.filter((r) => SCENE === 'all' || (SCENE === 'group' ? r.scene === 'group' : r.scene !== 'group'))
+  if (q) rows = rows.filter((r) => [r.name, r.peer, ...(r.items || []), ...(r.insights || [])].join(' ').toLowerCase().includes(q))
+  $('count').textContent = `显示 ${rows.length} / ${ROWS.length}`
+  const box = $('list'); box.innerHTML = ''
+  if (!rows.length) {
+    const e = el('div', 'empty'); e.append(el('div', 'big', q || SCENE !== 'all' ? '没有匹配的对象' : '还没有沉淀出说话方式'), el('div', 'small', '聊久了、抽取跑过几轮后就会出现。')); box.append(e); return
+  }
+  for (const r of rows) {
+    const card = el('div', 'card st-card')
+    const head = el('div', 'card-head')
+    const left = el('div', 'stack')
+    left.append(el('div', 'nm', r.name || r.peer))
+    const idline = el('div', 'row')
+    idline.append(el('span', 'id', r.peer || ''), el('span', 'tag ' + (r.scene === 'group' ? '' : 'muted'), r.scene === 'group' ? '群' : '私聊'))
+    left.append(idline)
+    head.append(left, el('div', 'id nowrap', fmt(r.at)))
+    card.append(head)
+    if ((r.items || []).length) {
+      card.append(el('div', 'st-lbl', '说话方式'))
+      const ul = el('ul'); for (const it of r.items) ul.append(el('li', '', it)); card.append(ul)
+    }
+    if ((r.insights || []).length) {
+      card.append(el('div', 'st-lbl', '相处经验'))
+      const ul2 = el('ul'); for (const it of r.insights) ul2.append(el('li', '', it)); card.append(ul2)
+    }
+    box.append(card)
+  }
+}
+load()
+</script>
+</body>
+</html>

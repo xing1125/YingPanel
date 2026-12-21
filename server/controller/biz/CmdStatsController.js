@@ -1,5 +1,5 @@
-import {autowired, Result} from '#guoba.framework'
-import {ApiController} from '#guoba.platform'
+import {autowired, Result} from '#ying.framework'
+import {ApiController} from '#ying.platform'
 
 /**
  * 指令使用统计接口
@@ -10,8 +10,8 @@ export default class CmdStatsController extends ApiController {
 
   cmdStatsService = autowired('cmdStatsService')
 
-  constructor(guobaApp) {
-    super('/admin/cmd-stats', guobaApp)
+  constructor(yingApp) {
+    super('/admin/cmd-stats', yingApp)
   }
 
   registerRouters() {

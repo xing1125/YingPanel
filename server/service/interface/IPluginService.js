@@ -4,16 +4,16 @@ import path from 'path'
 import lodash from 'lodash'
 import fetch from 'node-fetch'
 import {exec, spawn} from 'child_process'
-import {Service} from '#guoba.framework';
-import {cfg, Constant, GuobaSupportMap, PluginsMap} from '#guoba.platform';
-import {BotActions} from '#guoba.utils'
+import {Service} from '#ying.framework';
+import {cfg, Constant, YingSupportMap, PluginsMap} from '#ying.platform';
+import {BotActions} from '#ying.utils'
 import {parsePluginsIndexByLocal, parseReadmeLink} from '../../helper/pluginsIndex.js'
 import {getPluginIconPath, parseShowInMenu} from '../../utils/pluginUtils.js'
 
 export default class IPluginService extends Service {
   constructor(app) {
     super(app)
-    // 获取插件列表，填充GuobaSupportMap
+    // 获取插件列表，填充YingSupportMap
     this.loadPlugining = this.getPlugins()
   }
 
@@ -55,7 +55,7 @@ export default class IPluginService extends Service {
       // 判断是否配置了 iconPath
       plugin.iconPath = getPluginIconPath(plugin)
       // 判断是否支持guoba
-      let supportObject = GuobaSupportMap.get(plugin.name)
+      let supportObject = YingSupportMap.get(plugin.name)
       if (!supportObject) {
         continue
       }
@@ -85,6 +85,10 @@ export default class IPluginService extends Service {
    * @return {object[]}
    */
   async readLocalPlugins(pluginsPath) {
+    // 每次扫描前清空插件快照，保证与磁盘目录一致。
+    // 否则「热重载不重置进程级 Map」会让已卸载插件的菜单一直残留（见 2026-10-27 排查）。
+    YingSupportMap.clear()
+    PluginsMap.clear()
     let files = fs.readdirSync(pluginsPath)
     let plugins = []
     for (let name of files) {
@@ -100,7 +104,7 @@ export default class IPluginService extends Service {
             name: name.toLowerCase(),
           }
           jsPath = path.join(filePath, 'guoba.support.js')
-          // 判断是否支持锅巴
+          // 判断是否支持荧
           if (fs.existsSync(jsPath)) {
             try {
               // 判断是否是windows系统
@@ -114,13 +118,13 @@ export default class IPluginService extends Service {
                 if (supportObject.pluginInfo) {
                   plugin = Object.assign(plugin, supportObject.pluginInfo)
                 }
-                // 注册进锅巴
-                GuobaSupportMap.set(plugin.name, supportObject)
+                // 注册进荧
+                YingSupportMap.set(plugin.name, supportObject)
               } else {
                 throw 'supportGuoba必须要定义成一个方法！'
               }
             } catch (e) {
-              logger.error(`[Guoba] 载入"${plugin.name}"插件的"guoba.support.js"失败：` + (e.message || e))
+              logger.error(`[荧] 载入"${plugin.name}"插件的"guoba.support.js"失败：` + (e.message || e))
             }
           }
           PluginsMap.set(plugin.name, plugin)
@@ -232,30 +236,30 @@ export default class IPluginService extends Service {
 
     let result = await new Promise((resolve) => {
       const args = ['clone', '--depth', '1', '--single-branch', cloneUrl, pluginPath];
-      logger.info(`[Guoba] 执行命令：${logger.blue('git ' + args.join(' '))}`);
+      logger.info(`[荧] 执行命令：${logger.blue('git ' + args.join(' '))}`);
       const child = spawn('git', args, {windowsHide: true});
       let stdout = '', stderr = '';
       child.stdout.on('data', (data) => stdout += data);
       child.stderr.on('data', (data) => stderr += data);
       child.on('close', (code) => {
         const error = code !== 0 ? new Error(stderr || `git clone exited with code ${code}`) : null;
-        logger.mark(`[Guoba] 执行命令完成：${logger.blue('git clone')}${stdout ? `\n${stdout.trim()}` : ''}${stderr ? logger.red(`\n${stderr.trim()}`) : ''}`);
+        logger.mark(`[荧] 执行命令完成：${logger.blue('git clone')}${stdout ? `\n${stdout.trim()}` : ''}${stderr ? logger.red(`\n${stderr.trim()}`) : ''}`);
         if (error) {
-          logger.mark(`[Guoba] 执行命令错误：${logger.blue('git clone')}\n${logger.red(error.message.trim())}`);
+          logger.mark(`[荧] 执行命令错误：${logger.blue('git clone')}\n${logger.red(error.message.trim())}`);
         }
         resolve({error, stdout, stderr});
       });
     });
 
     if (result.error) {
-      logger.error(`[Guoba] 插件安装失败：${result.error}`);
+      logger.error(`[荧] 插件安装失败：${result.error}`);
       return {status: 'error', message: `插件 ${name} 安装失败\n${result.error}`};
     }
 
     if (autoNpmInstall && await Bot.fsStat(`${pluginPath}/package.json`)) {
       result = await Bot.exec(`cd ${pluginPath} && pnpm install`);
       if (result.error) {
-        logger.error(`[Guoba] 插件安装失败：${result.error}`);
+        logger.error(`[荧] 插件安装失败：${result.error}`);
         return {status: 'error', message: `插件安装失败：${result.error}`};
       }
     }
@@ -273,13 +277,18 @@ export default class IPluginService extends Service {
     if (await Bot.fsStat(pluginPath)) {
       let result = await Bot.rm(pluginPath)
       if (!result) {
-        logger.error(`[Guoba] 插件卸载失败`);
+        logger.error(`[荧] 插件卸载失败`);
         return {status: 'error', message: `插件 ${name} 卸载失败`};
       } else {
+        // 立即从插件/菜单快照移除，避免侧栏残留「已卸载」项；无需冷重启即生效。
+        // 即便 autoRestart 会重启，这里也保证不重启路径下菜单当下就干净。
+        const key = String(name).toLowerCase()
+        YingSupportMap.delete(key)
+        PluginsMap.delete(key)
         if (autoRestart) {
           BotActions.doRestart()
         }
-        logger.info(`[Guoba] 插件 ${name} 卸载成功`);
+        logger.info(`[荧] 插件 ${name} 卸载成功`);
         return {status: 'success', message: `插件 ${name} 卸载成功`};
       }
     } else {
@@ -308,7 +317,7 @@ export default class IPluginService extends Service {
       return new Promise((resolve) => {
         fs.stat(path, (err, stats) => {
           if (err) {
-            logger.trace(`[Guoba] 获取${path}状态错误：${err}`);
+            logger.trace(`[荧] 获取${path}状态错误：${err}`);
             resolve(false);
           } else {
             resolve(stats);
@@ -320,7 +329,7 @@ export default class IPluginService extends Service {
     Bot.exec = Bot.exec || ((cmd, opts = {}) => {
       return new Promise((resolve) => {
         if (!opts.quiet) {
-          logger.info(`[Guoba] 执行命令：${logger.blue(cmd)}`);
+          logger.info(`[荧] 执行命令：${logger.blue(cmd)}`);
         }
         opts.windowsHide = opts.windowsHide ?? true;
         exec(cmd, opts, (error, stdout, stderr) => {
@@ -328,9 +337,9 @@ export default class IPluginService extends Service {
           if (opts.quiet) {
             return
           }
-          logger.mark(`[Guoba] 执行命令完成：${logger.blue(cmd)}${stdout ? `\n${String(stdout).trim()}` : ""}${stderr ? logger.red(`\n${String(stderr).trim()}`) : ""}`);
+          logger.mark(`[荧] 执行命令完成：${logger.blue(cmd)}${stdout ? `\n${String(stdout).trim()}` : ""}${stderr ? logger.red(`\n${String(stderr).trim()}`) : ""}`);
           if (error) {
-            logger.mark(`[Guoba] 执行命令错误：${logger.blue(cmd)}\n${logger.red((error?.message || error)?.trim?.() ?? '未知错误')}`);
+            logger.mark(`[荧] 执行命令错误：${logger.blue(cmd)}\n${logger.red((error?.message || error)?.trim?.() ?? '未知错误')}`);
           }
         });
       });
@@ -340,7 +349,7 @@ export default class IPluginService extends Service {
       return new Promise((resolve) => {
         fs.rm(file, {force: true, recursive: true}, (err) => {
           if (err) {
-            logger.trace(`[Guoba] 删除${file}错误：${err}`);
+            logger.trace(`[荧] 删除${file}错误：${err}`);
             resolve(false);
           } else {
             resolve(true);

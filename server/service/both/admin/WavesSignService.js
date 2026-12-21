@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import {Service} from '#guoba.framework'
-import {_paths} from '#guoba.platform'
+import {Service} from '#ying.framework'
+import {_paths} from '#ying.platform'
 
 /**
  * 鸣潮签到数据服务

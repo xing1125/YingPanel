@@ -1,4 +1,5 @@
-import {Service, autowired} from '#guoba.framework'
+import {Service, autowired} from '#ying.framework'
+import {sendToMasters} from './notifyOwner.js'
 
 /**
  * 签到健康度 + 告警
@@ -35,7 +36,7 @@ export class SignHealthService extends Service {
     return globalThis.redis ?? null
   }
 
-  /** 由 GuobaApplication 挂载完成后调用（幂等） */
+  /** 由 YingApplication 挂载完成后调用（幂等） */
   start() {
     if (this._timer) return
     this._timer = setInterval(() => {
@@ -275,26 +276,8 @@ export class SignHealthService extends Service {
     return fresh.length
   }
 
+  /** 私聊主人：统一走 notifyOwner（原因见那个文件的注释 —— 全局 cfg 根本不存在） */
   async _sendToMasters(text) {
-    const bot = globalThis.Bot
-    if (!bot?.uin) return 0
-    let sent = 0
-    try {
-      const master = globalThis.cfg?.master ?? {}
-      for (const uin of bot.uin ?? []) {
-        const b = bot[uin]
-        if (!b?.pickFriend) continue
-        const list = master[String(uin)] ?? master[b.uin] ?? Object.values(master).flat()
-        const qq = String((list || [])[0] ?? '')
-        if (!qq) continue
-        try {
-          await b.pickFriend(qq).sendMsg(text)
-          sent++
-        } catch {
-          /* 单个 bot 发不出去不影响其它 */
-        }
-      }
-    } catch {}
-    return sent
+    return sendToMasters(text)
   }
 }

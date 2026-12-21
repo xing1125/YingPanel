@@ -1,14 +1,28 @@
-import {autowired, Result} from '#guoba.framework';
-import {ApiController, GuobaSupportMap, cfg} from '#guoba.platform'
+import {autowired, Result} from '#ying.framework';
+import {ApiController, YingSupportMap, cfg} from '#ying.platform'
 
 export default class PluginController extends ApiController {
 
   pluginService = autowired('pluginService')
   dbService = autowired('dbService')
-  dbService = autowired('dbService')
 
-  constructor(guobaApp) {
-    super('/plugin', guobaApp)
+  constructor(yingApp) {
+    super('/plugin', yingApp)
+    this._hits = new Map()
+  }
+
+  /** 简易限流 */
+  _rateLimit(req, action, times = 5, windowMs = 60_000) {
+    const key = `${action}:${req.ip || req.socket?.remoteAddress || 'unknown'}`
+    const now = Date.now()
+    const list = (this._hits.get(key) || []).filter((t) => now - t < windowMs)
+    if (list.length >= times) return false
+    list.push(now)
+    this._hits.set(key, list)
+    if (this._hits.size > 500) {
+      for (const [k, v] of this._hits) if (!v.some((t) => now - t < windowMs)) this._hits.delete(k)
+    }
+    return true
   }
 
   registerRouters() {
@@ -114,7 +128,7 @@ export default class PluginController extends ApiController {
   }
 
   getSupport(pluginName) {
-    let supportObject = GuobaSupportMap.get(pluginName)
+    let supportObject = YingSupportMap.get(pluginName)
     if (!supportObject) {
       throw '该插件不支持荧后台'
     }
@@ -184,17 +198,18 @@ export default class PluginController extends ApiController {
           hot: hot !== false,
           ts: Date.now(),
         })
-        globalThis.logger?.mark?.(`[Guoba] 插件配置已更新：${pluginName}${hot === true ? '（已热生效）' : hot === false ? '（需重启）' : ''}`)
+        globalThis.logger?.mark?.(`[荧] 插件配置已更新：${pluginName}${hot === true ? '（已热生效）' : hot === false ? '（需重启）' : ''}`)
       }
     } catch (e) {
-      globalThis.logger?.warn?.(`[Guoba] 插件配置广播失败（${pluginName}）：${e.message}`)
+      globalThis.logger?.warn?.(`[荧] 插件配置广播失败（${pluginName}）：${e.message}`)
     }
   }
 
-  // 执行插件的 action
+  // 执行插件的 action（操作码已提到 system:write，仅 super；补限流 + 审计）
   async doAction(req) {
     const {pluginName} = req.params
     const body = req.body
+    if (!this._rateLimit(req, `plugin.action:${pluginName}`, 5)) return Result.error('操作过于频繁，请稍后再试')
     const supportObject = this.getSupport(pluginName)
     const {configInfo} = supportObject
     const actions = configInfo?.actions
@@ -208,6 +223,7 @@ export default class PluginController extends ApiController {
     if (typeof action !== 'function') {
       return Result.error(`action "${body.action}" 不是一个方法`)
     }
+    this._audit(req, 'plugin.action', pluginName, String(body.action ?? ''))
     return action(body.args, {Result})
   }
 

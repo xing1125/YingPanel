@@ -1,0 +1,63 @@
+/* ============================================================
+   学习成长徽标条样式（2026-12-05）
+   配合 growth-badge.js：体检 tab 首屏、MemoryHero 之后的横幅条。
+   只用 --ui-* token，不硬编码颜色（深浅主题自动跟随）。
+   ============================================================ */
+
+.gb-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  margin: 14px 0 4px;
+  padding: 12px 16px;
+  background: var(--ui-card);
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-r-s, 8px);
+}
+
+.gb-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--ui-fs-2, 12px);
+  font-weight: 600;
+  letter-spacing: .04em;
+  color: var(--ui-dim);
+  white-space: nowrap;
+}
+.gb-title::before {
+  content: '';
+  width: 3px;
+  height: 12px;
+  border-radius: 2px;
+  background: var(--ui-accent);
+}
+
+.gb-seg {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.gb-seg__label {
+  font-size: var(--ui-fs-1, 11px);
+  color: var(--ui-dim);
+  opacity: .8;
+  white-space: nowrap;
+}
+
+.gb-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border: 1px solid var(--ui-line);
+  border-radius: 999px;
+  font-size: var(--ui-fs-1, 11px);
+  color: var(--ui-ink, inherit);
+  background: transparent;
+  white-space: nowrap;
+}
+.gb-tag.is-ok { border-color: var(--ui-ok, var(--ui-accent)); color: var(--ui-ok, var(--ui-accent)); }
+.gb-tag.is-warn { border-color: var(--ui-warn, var(--ui-accent)); color: var(--ui-warn, var(--ui-accent)); }

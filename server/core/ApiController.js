@@ -1,4 +1,4 @@
-import {RestController} from '#guoba.framework'
+import {RestController} from '#ying.framework'
 
 export default class ApiController extends RestController {
   constructor(prefix, ...args) {

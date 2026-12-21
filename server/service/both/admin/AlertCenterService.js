@@ -1,5 +1,5 @@
-import {autowired, Service} from '#guoba.framework'
-import {_paths} from '#guoba.platform'
+import {autowired, Service} from '#ying.framework'
+import {_paths} from '#ying.platform'
 import os from 'node:os'
 import path from 'node:path'
 import {exec} from 'node:child_process'

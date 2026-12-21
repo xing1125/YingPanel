@@ -2,16 +2,16 @@ import lodash from 'lodash'
 import fs from 'node:fs'
 import path from 'node:path'
 import YAML from 'yaml'
-import {YamlReader} from "#guoba.framework"
-import {isTRSS} from '#guoba.adapter'
-import {_paths} from '#guoba.platform'
+import {YamlReader} from "#ying.framework"
+import {isTRSS} from '#ying.adapter'
+import {_paths} from '#ying.platform'
 /* 云崽核心配置单例：写盘后直接清它的缓存 key，让它下次 get 立刻重读，
    不必等 chokidar 的 5s 防抖。Cfg 是匿名类实例，config 是普通对象，删 key 即可，
    不改云崽本体（更新时不产生冲突）。 */
 import coreCfg from '../../../../../../lib/config/config.js'
 
 // 创建可使用相对路径的import方法
-const {GI, GID} = Guoba.createImport(import.meta.url)
+const {GI, GID} = Ying.createImport(import.meta.url)
 // 引入模块
 const IConfigService = await GID('#/service/interface/IConfigService.js')
 const {getConfigReader} = await GI('./utils/ConfigUtils.js')
@@ -108,7 +108,7 @@ export default class ConfigServiceImpl extends IConfigService {
         result.coreReloaded = true
       } catch (e) {
         result.coreReloaded = false
-        globalThis.logger?.warn?.(`[Guoba] 核心配置热重载失败（${key}）：${e.message}`)
+        globalThis.logger?.warn?.(`[荧] 核心配置热重载失败（${key}）：${e.message}`)
       }
     }
 
@@ -120,10 +120,10 @@ export default class ConfigServiceImpl extends IConfigService {
         result.broadcast = true
       }
     } catch (e) {
-      globalThis.logger?.warn?.(`[Guoba] 配置变更广播失败（${key}）：${e.message}`)
+      globalThis.logger?.warn?.(`[荧] 配置变更广播失败（${key}）：${e.message}`)
     }
 
-    globalThis.logger?.mark?.(`[Guoba] 配置已${hot ? '热更新' : '写入（需重启）'}：${key}`)
+    globalThis.logger?.mark?.(`[荧] 配置已${hot ? '热更新' : '写入（需重启）'}：${key}`)
     return result
   }
 
@@ -156,10 +156,10 @@ export default class ConfigServiceImpl extends IConfigService {
       while (files.length > ConfigServiceImpl.BACKUP_KEEP) {
         fs.unlinkSync(path.join(backupDir, files.shift()))
       }
-      logger?.info?.(`[Guoba] 配置已备份：${key} → ${dest}`)
+      logger?.info?.(`[荧] 配置已备份：${key} → ${dest}`)
     } catch (e) {
       // 备份失败不阻断保存流程，但要留痕
-      logger?.error?.(`[Guoba] 配置备份失败（不影响本次保存）：${e.message}`)
+      logger?.error?.(`[荧] 配置备份失败（不影响本次保存）：${e.message}`)
     }
   }
 
@@ -276,7 +276,7 @@ export default class ConfigServiceImpl extends IConfigService {
     /* 两文件总行数过大时 LCS 的 O(n*m) 吃不消，退化成集合计数 */
     if (oldLines.length + newLines.length > 3000) {
       const {added, removed, unchanged} = countDiff(oldLines, newLines)
-      globalThis.logger?.mark?.(`[Guoba] 配置对比降级（行数过多）：${key} ${name}`)
+      globalThis.logger?.mark?.(`[荧] 配置对比降级（行数过多）：${key} ${name}`)
       return {file: name, stamp, time: this._stampToMs(stamp), added, removed, unchanged, lines: [], truncated: true}
     }
     const {added, removed, unchanged, lines} = lcsDiff(oldLines, newLines)
@@ -302,7 +302,7 @@ export default class ConfigServiceImpl extends IConfigService {
     let parsed = null
     try { parsed = YAML.parse(fs.readFileSync(src, 'utf8')) } catch { parsed = null }
     const res = this.applyHot(key, parsed)
-    logger?.mark?.(`[Guoba] 配置已回滚：${key} ← ${name}（回滚前已备份 ${backupOf || '无'}）`)
+    logger?.mark?.(`[荧] 配置已回滚：${key} ← ${name}（回滚前已备份 ${backupOf || '无'}）`)
     return {hot: res.hot, reason: res.reason, restoredFrom: name, backupOf, key}
   }
 
@@ -346,7 +346,7 @@ export default class ConfigServiceImpl extends IConfigService {
     /* 同 restoreVersion：把真正写进去的解析结果交给 applyHot，
        否则改到 NO_HOT_FIELDS 也会误报 hot:true */
     const res = this.applyHot(key, parsed)
-    logger?.mark?.(`[Guoba] 配置已导入：${key}（${bytes} 字节，导入前已备份 ${backupOf || '无'}）`)
+    logger?.mark?.(`[荧] 配置已导入：${key}（${bytes} 字节，导入前已备份 ${backupOf || '无'}）`)
     return {hot: res.hot, reason: res.reason, bytes, backupOf, key}
   }
 

@@ -2,11 +2,11 @@ import fs from 'fs'
 import path from 'path'
 import lodash from 'lodash'
 import moment from 'moment'
-import {GuobaError} from "#guoba.framework";
-import {_paths} from '#guoba.platform'
-import {moveFile} from '#guoba.utils'
+import {YingError} from "#ying.framework";
+import {_paths} from '#ying.platform'
+import {moveFile} from '#ying.utils'
 
-const {GID} = Guoba.createImport(import.meta.url)
+const {GID} = Ying.createImport(import.meta.url)
 const IMiaoPluginService = await GID('./IMiaoPluginService.js')
 
 // noinspection JSUnusedGlobalSymbols
@@ -56,7 +56,7 @@ export default class MiaoPluginService extends IMiaoPluginService {
     }
   }
 
-  async importMiao(paths, errorTip = '当前版本的喵喵插件暂不支持，请联系锅巴作者尽快修复！') {
+  async importMiao(paths, errorTip = '当前版本的喵喵插件暂不支持，请联系荧作者尽快修复！') {
     for (let p of paths) {
       try {
         return await import(p)
@@ -64,7 +64,7 @@ export default class MiaoPluginService extends IMiaoPluginService {
         logger.error(e.message || e)
       }
     }
-    throw new GuobaError(errorTip)
+    throw new YingError(errorTip)
   }
 
   initBackup() {
@@ -162,7 +162,7 @@ export default class MiaoPluginService extends IMiaoPluginService {
     let {themeName, config} = (params || {})
     if (!themeName) themeName = 'default'
     if (themeName === 'default') {
-      throw new GuobaError('默认皮肤不可修改！')
+      throw new YingError('默认皮肤不可修改！')
     }
     let {Data} = await this.getMiaoUtils()
     let defaultStyle = (await Data.importModule(`resources/help/theme/default/config.js`)).style || {}
@@ -178,7 +178,7 @@ export default class MiaoPluginService extends IMiaoPluginService {
     let [mainPic] = files
     let themePath = path.join(this.miaoPath.themePath, themeName)
     if (fs.existsSync(themePath)) {
-      throw new GuobaError(`${themeName} 已存在！`)
+      throw new YingError(`${themeName} 已存在！`)
     }
     fs.mkdirSync(themePath)
     let mainImgPath = path.join(themePath, 'main.png')
@@ -190,7 +190,7 @@ export default class MiaoPluginService extends IMiaoPluginService {
     let [mainPic] = files
     let themePath = path.join(this.miaoPath.themePath, themeName)
     if (!fs.existsSync(themePath)) {
-      throw new GuobaError(`${themeName} 不存在！`)
+      throw new YingError(`${themeName} 不存在！`)
     }
     let mainImgPath = path.join(themePath, 'main.png')
     moveFile(mainPic.path, mainImgPath)
@@ -199,10 +199,10 @@ export default class MiaoPluginService extends IMiaoPluginService {
   async deleteHelpTheme(params) {
     let {themeName} = params
     if (!themeName) {
-      throw new GuobaError(`themeName 必须填写！`)
+      throw new YingError(`themeName 必须填写！`)
     }
     if (themeName === 'default') {
-      throw new GuobaError(`默认皮肤不可删除！`)
+      throw new YingError(`默认皮肤不可删除！`)
     }
     let themePath = path.join(this.miaoPath.themePath, themeName)
     fs.rmSync(themePath, {recursive: true})
@@ -245,7 +245,7 @@ export default class MiaoPluginService extends IMiaoPluginService {
     let {backupPath, backupList, save} = this.getBackupCfg()
     let {helpCfgPath, iconPath} = this.miaoPath
     if (!fs.existsSync(helpCfgPath)) {
-      throw new GuobaError('未检测到配置文件，请先保存一次即可正常使用备份功能')
+      throw new YingError('未检测到配置文件，请先保存一次即可正常使用备份功能')
     }
     let id = new Date().getTime().toString()
     backupList.push({id, remark, time: moment().format('YYYY-MM-DD HH:mm:ss'), version: 2})
@@ -261,7 +261,7 @@ export default class MiaoPluginService extends IMiaoPluginService {
     let backupCfg = this.getBackupCfg()
     let item = backupCfg.find(id)
     if (!item) {
-      throw new GuobaError('backup not found')
+      throw new YingError('backup not found')
     }
     if (item.version !== 2) {
       await this.convertBackup(item)
@@ -280,7 +280,7 @@ export default class MiaoPluginService extends IMiaoPluginService {
     // 将配置文件转为新格式
     let oldCfgPath = path.join(backupDir, 'help-cfg.js')
     if (!fs.existsSync(oldCfgPath)) {
-      throw new GuobaError('该备份已损坏，无法转换并恢复')
+      throw new YingError('该备份已损坏，无法转换并恢复')
     }
     let {Data} = await this.getMiaoUtils()
     let defCfg
@@ -290,7 +290,7 @@ export default class MiaoPluginService extends IMiaoPluginService {
       defCfg = await Data.importModule(`config/system/help_system.js`)
     }
     if (!defCfg) {
-      throw new GuobaError('转换失败，请勿删除默认配置文件')
+      throw new YingError('转换失败，请勿删除默认配置文件')
     }
     let oldCfg = await Data.importModule('help-cfg.js', backupDir)
     // 兼容一下旧字段
@@ -313,7 +313,7 @@ export default class MiaoPluginService extends IMiaoPluginService {
       let count = 0
       while (fs.existsSync(themeDir)) {
         if (count++ > 10) {
-          throw new GuobaError('转换失败，皮肤名称重复')
+          throw new YingError('转换失败，皮肤名称重复')
         }
         themeName += '_' + lodash.random(100, 999)
         themeDir = path.join(themePath, themeName)

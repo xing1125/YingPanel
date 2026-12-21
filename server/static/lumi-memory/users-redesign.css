@@ -1,0 +1,324 @@
+/* ============================================================
+   用户数据页 · 重设计层（2026-12-03）
+   ------------------------------------------------------------
+   只改视觉与布局，不动 Vue 组件与数据逻辑。
+
+   作用域：`.db.g-page` 被后台 30 个页面共用，直接写会污染全部。
+   本文件统一挂在 `.db.g-page:has(> .ur-top)` 下——`.ur-top` 只在
+   用户数据页出现（已验证仅 index.BEw9eIFx.js 使用），因此不会外溢。
+   浏览器不支持 :has() 时整组规则失效，只是回到原样式，不会误伤。
+
+   设计要点：
+   1. KPI 带从「1 大 + 2x2 扁卡」改成 5 个等高卡，数字 40px 居中
+   2. 统一 16px 节奏，卡片内边距 18-20px，标题层级拉开
+   3. 游戏矩阵按可用宽度 5 列 2 行，避免英文名截断
+   4. 表格区固定表头 + 紧凑行高 + 内部滚动（页面从 2899px 收到 1588px）
+   5. 全部沿用 --g-* 主题变量，明暗两套自动跟随
+   ============================================================ */
+
+/* ---------- 0. 页面节奏 ---------- */
+.db.g-page:has(> .ur-top) {
+  gap: 16px !important;
+}
+
+/* ---------- 1. Hero ---------- */
+.db.g-page:has(> .ur-top) .db-hero {
+  padding: 18px 22px !important;
+  border-radius: 16px !important;
+}
+.db.g-page:has(> .ur-top) .db-hero__main {
+  gap: 4px !important;
+}
+.db.g-page:has(> .ur-top) .db-hero__eyebrow {
+  font-size: 10px !important;
+  letter-spacing: 1.4px !important;
+  opacity: .8;
+}
+.db.g-page:has(> .ur-top) .db-hero__title {
+  font-size: 21px !important;
+  letter-spacing: -.3px;
+  line-height: 1.25 !important;
+}
+.db.g-page:has(> .ur-top) .db-hero__desc {
+  font-size: 12px !important;
+  line-height: 1.55 !important;
+  opacity: .78;
+}
+
+/* ---------- 2. KPI 带：绑定率 + 4 指标，五等分等高 ---------- */
+.db.g-page:has(> .ur-top) .ur-top {
+  grid-template-columns: minmax(0, 1.02fr) minmax(0, 3.98fr) !important;
+  gap: 16px !important;
+  align-items: stretch;
+}
+.db.g-page:has(> .ur-top) .ur-metrics {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 16px !important;
+  align-items: stretch;
+}
+
+/* KPI 卡：图标行在顶、数字垂直居中、说明贴底 */
+.db.g-page:has(> .ur-top) .ur-metric {
+  padding: 18px 18px 16px !important;
+  gap: 0 !important;
+  justify-content: space-between !important;
+  min-height: 172px;
+  position: relative;
+  overflow: hidden;
+}
+/* 右下角淡光晕，补一点层次但不抢信息 */
+.db.g-page:has(> .ur-top) .ur-metric::after {
+  content: '';
+  position: absolute;
+  inset: auto -18px -26px auto;
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--g-chip-bg), transparent 70%);
+  pointer-events: none;
+}
+.db.g-page:has(> .ur-top) .ur-metric__top {
+  gap: 8px !important;
+}
+.db.g-page:has(> .ur-top) .ur-metric__icon {
+  width: 26px !important;
+  height: 26px !important;
+  border-radius: 8px !important;
+}
+.db.g-page:has(> .ur-top) .ur-metric__label {
+  font-size: 12.5px !important;
+  font-weight: 550;
+  letter-spacing: .2px;
+}
+.db.g-page:has(> .ur-top) .ur-metric__value {
+  font-size: 40px !important;
+  line-height: 1 !important;
+  letter-spacing: -1.2px;
+  font-weight: 730 !important;
+  margin: 0;
+}
+.db.g-page:has(> .ur-top) .ur-metric__value small {
+  font-size: 14px !important;
+  font-weight: 500 !important;
+  margin-left: 4px !important;
+  letter-spacing: 0;
+  opacity: .66;
+}
+.db.g-page:has(> .ur-top) .ur-metric__foot {
+  font-size: 11px !important;
+  line-height: 1.5 !important;
+  opacity: .82;
+}
+
+/* 绑定率卡：环形图与图例垂直居中 */
+.db.g-page:has(> .ur-top) .ur-bind {
+  padding: 18px 20px !important;
+}
+.db.g-page:has(> .ur-top) .ur-bind__body {
+  gap: 14px !important;
+  padding: 8px 0 0 !important;
+}
+.db.g-page:has(> .ur-top) .ur-ring {
+  width: 108px !important;
+  height: 108px !important;
+}
+.db.g-page:has(> .ur-top) .ur-ring__num {
+  font-size: 24px !important;
+}
+.db.g-page:has(> .ur-top) .ur-fact {
+  padding: 5px 0 !important;
+  font-size: 12px !important;
+}
+.db.g-page:has(> .ur-top) .ur-bind__hint {
+  margin-top: 8px !important;
+  font-size: 10px !important;
+  line-height: 1.5 !important;
+  opacity: .72;
+}
+
+/* ---------- 3. 卡片标题栏统一 ---------- */
+.db.g-page:has(> .ur-top) .gm-panel__head {
+  padding-bottom: 10px !important;
+  margin-bottom: 2px;
+  border-bottom: 1px solid var(--g-card-border);
+}
+.db.g-page:has(> .ur-top) .gm-panel__title {
+  font-size: 13px !important;
+  font-weight: 650 !important;
+  letter-spacing: .2px;
+}
+
+/* ---------- 4. TOP5 与柱图 ---------- */
+.db.g-page:has(> .ur-top) .ur-mid {
+  gap: 16px !important;
+}
+/* 两卡改列向 flex，让内部内容能撑满等高卡片 */
+.db.g-page:has(> .ur-top) .ur-mid > .g-card {
+  display: flex;
+  flex-direction: column;
+}
+/* TOP5 五行均分卡片高度，避免下方大片空白 */
+.db.g-page:has(> .ur-top) .ur-top5 {
+  flex: 1;
+  justify-content: space-between;
+}
+.db.g-page:has(> .ur-top) .ur-top5__row {
+  flex: 1;
+  padding: 0 !important;
+  min-height: 46px;
+  transition: background .15s ease;
+}
+.db.g-page:has(> .ur-top) .ur-top5__row:hover {
+  background: var(--g-chip-bg);
+  border-radius: 8px;
+  margin: 0 -8px;
+  padding-left: 8px !important;
+  padding-right: 8px !important;
+}
+.db.g-page:has(> .ur-top) .ur-top5__avatar {
+  width: 28px !important;
+  height: 28px !important;
+  font-size: 12.5px !important;
+}
+.db.g-page:has(> .ur-top) .ur-top5__name {
+  font-size: 12.5px !important;
+}
+.db.g-page:has(> .ur-top) .ur-top5__meta {
+  margin-top: 3px !important;
+}
+.db.g-page:has(> .ur-top) .ur-top5__value {
+  font-size: 13.5px !important;
+  font-weight: 700 !important;
+}
+/* 柱状图：轨道退到背景，柱子加宽 */
+.db.g-page:has(> .ur-top) .ur-spark {
+  height: 196px !important;
+}
+.db.g-page:has(> .ur-top) .ur-spark__track {
+  background: var(--g-chip-bg);
+  border-radius: 8px;
+  max-width: 46px !important;
+}
+.db.g-page:has(> .ur-top) .ur-spark__bar {
+  border-radius: 8px;
+  box-shadow: 0 0 12px -4px var(--g-cyan);
+}
+.db.g-page:has(> .ur-top) .ur-spark__num {
+  font-size: 10px !important;
+  font-weight: 600;
+  opacity: .9;
+}
+.db.g-page:has(> .ur-top) .ur-spark__foot {
+  gap: 18px !important;
+  font-size: 11px !important;
+  margin-top: auto !important;
+}
+
+/* ---------- 5. 游戏矩阵 ---------- */
+/* 196px 会排成 7+3，第二行只剩三个还挤掉英文名；258px 稳定成 5+5 两行 */
+.db.g-page:has(> .ur-top) .ur-games {
+  grid-template-columns: repeat(auto-fit, minmax(258px, 1fr)) !important;
+  gap: 12px !important;
+}
+.db.g-page:has(> .ur-top) .ur-game {
+  padding: 14px 14px 13px !important;
+  border-radius: 12px !important;
+  transition: transform .16s ease, border-color .16s ease, background .16s ease;
+}
+.db.g-page:has(> .ur-top) .ur-game:hover {
+  transform: translateY(-2px);
+  border-color: var(--g-blue) !important;
+  background: var(--g-card-bg) !important;
+}
+
+/* ---------- 6. 图表区 ---------- */
+.db.g-page:has(> .ur-top) .g-chart.g-chart--sm {
+  height: 232px !important;
+}
+
+/* ---------- 7. 用户列表表格 ---------- */
+.db.g-page:has(> .ur-top) .ant-table-thead > tr > th {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  font-size: 11.5px !important;
+  font-weight: 650 !important;
+  letter-spacing: .3px;
+  background: var(--g-card-bg-soft) !important;
+}
+.db.g-page:has(> .ur-top) .ant-table-tbody > tr > td {
+  padding: 9px 12px !important;
+  font-size: 12.5px !important;
+}
+.db.g-page:has(> .ur-top) .ant-table-tbody > tr {
+  transition: background .12s ease;
+}
+.db.g-page:has(> .ur-top) .ant-table-tbody > tr:hover > td {
+  background: var(--g-chip-bg) !important;
+}
+/* 表格内部滚动，避免整页被 108 行拉到 2900px */
+.db.g-page:has(> .ur-top) .ant-table-body,
+.db.g-page:has(> .ur-top) .ant-table-content {
+  max-height: 560px;
+  overflow-y: auto !important;
+  scrollbar-width: thin;
+}
+.db.g-page:has(> .ur-top) .ant-table-body::-webkit-scrollbar,
+.db.g-page:has(> .ur-top) .ant-table-content::-webkit-scrollbar {
+  width: 8px;
+}
+.db.g-page:has(> .ur-top) .ant-table-body::-webkit-scrollbar-thumb,
+.db.g-page:has(> .ur-top) .ant-table-content::-webkit-scrollbar-thumb {
+  background: var(--g-chip-bg);
+  border-radius: 4px;
+}
+
+/* ---------- 8. 窄屏收敛 ---------- */
+/* 1366 这类笔电宽度：绑定率卡固定窄列，KPI 仍排四列，不让它独占整行 */
+@media (max-width: 1440px) {
+  .db.g-page:has(> .ur-top) .ur-top {
+    grid-template-columns: minmax(0, 330px) minmax(0, 1fr) !important;
+  }
+  .db.g-page:has(> .ur-top) .ur-metric__value {
+    font-size: 34px !important;
+  }
+  .db.g-page:has(> .ur-top) .ur-metric {
+    padding: 16px 16px 14px !important;
+  }
+}
+/* 再窄就把绑定率卡整行铺开，KPI 保持四列 */
+@media (max-width: 1150px) {
+  .db.g-page:has(> .ur-top) .ur-top {
+    grid-template-columns: 1fr !important;
+  }
+  .db.g-page:has(> .ur-top) .ur-mid {
+    grid-template-columns: 1fr !important;
+  }
+}
+@media (max-width: 820px) {
+  .db.g-page:has(> .ur-top) .ur-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+/* ---------- 9. 无障碍 ---------- */
+/* 键盘可达：游戏卡是 button，给清晰的焦点环 */
+.db.g-page:has(> .ur-top) .ur-game:focus-visible {
+  outline: 2px solid var(--g-blue);
+  outline-offset: 2px;
+}
+.db.g-page:has(> .ur-top) .ur-top5__row:focus-within {
+  background: var(--g-chip-bg);
+  border-radius: 8px;
+}
+/* 尊重系统「减少动态效果」 */
+@media (prefers-reduced-motion: reduce) {
+  .db.g-page:has(> .ur-top) .ur-game,
+  .db.g-page:has(> .ur-top) .ur-top5__row,
+  .db.g-page:has(> .ur-top) .ant-table-tbody > tr {
+    transition: none !important;
+  }
+  .db.g-page:has(> .ur-top) .ur-game:hover {
+    transform: none;
+  }
+}

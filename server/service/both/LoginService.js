@@ -1,7 +1,7 @@
 import jwt from 'jsonwebtoken'
-import {autowired, GuobaError, Service} from '#guoba.framework';
-import {cfg, Constant} from "#guoba.platform";
-import {getAllWebAddress, randomString} from '#guoba.utils'
+import {autowired, YingError, Service} from '#ying.framework';
+import {cfg, Constant} from "#ying.platform";
+import {getAllWebAddress, randomString} from '#ying.utils'
 
 export class LoginService extends Service {
 
@@ -9,6 +9,31 @@ export class LoginService extends Service {
 
   constructor(app) {
     super(app)
+    // Redis 故障时的进程内降级计数：宁可只挡本机，也不能在 Redis 挂掉时完全放行爆破。
+    this._localFails = new Map()
+  }
+
+  _localGet(key) {
+    const hit = this._localFails.get(key)
+    if (!hit) return 0
+    if (hit.expireAt < Date.now()) {
+      this._localFails.delete(key)
+      return 0
+    }
+    return hit.count
+  }
+
+  _localBump(key, ttlSec) {
+    const cur = this._localGet(key)
+    this._localFails.set(key, {count: cur + 1, expireAt: Date.now() + ttlSec * 1000})
+    if (this._localFails.size > 2000) {
+      const now = Date.now()
+      for (const [k, v] of this._localFails) if (v.expireAt < now) this._localFails.delete(k)
+    }
+  }
+
+  _localClear(key) {
+    this._localFails.delete(key)
   }
 
   /** 注册并保存Token。identity 可为字符串（兼容旧逻辑）或 {username, uid, role} */
@@ -44,26 +69,45 @@ export class LoginService extends Service {
   async passwordLogin({username, password, ip = '', ua = ''}) {
     const name = String(username || '').trim()
     const failKey = `${Constant.REDIS_PREFIX}login-fail:${name}`
+    // IP 维度：防止"换个用户名继续撞库"（用户名维度锁得住同一个人，锁不住换名字的人）
+    const ipKey = ip ? `${Constant.REDIS_PREFIX}login-fail-ip:${ip}` : ''
 
-    // 失败限流：5 次/5 分钟
+    // 失败限流：账号 5 次/5 分钟；IP 20 次/10 分钟
+    // Redis 异常时退回进程内计数，保证登录爆破在任何情况下都不会被完全放行。
     let failCount = 0
+    let ipCount = 0
     try {
       failCount = Number(await redis.get(failKey)) || 0
-    } catch {}
+      if (ipKey) ipCount = Number(await redis.get(ipKey)) || 0
+    } catch {
+      failCount = this._localGet(failKey)
+      if (ipKey) ipCount = this._localGet(ipKey)
+    }
     if (failCount >= 5) {
       this.authService?.db?.writeLoginLog?.({username: name, ip, ua, success: false, reason: '失败次数过多，已临时锁定'})
       return {ok: false, reason: '失败次数过多，请 5 分钟后再试'}
     }
+    if (ipCount >= 20) {
+      this.authService?.db?.writeLoginLog?.({username: name, ip, ua, success: false, reason: 'IP 尝试次数过多'})
+      return {ok: false, reason: '尝试次数过多，请 10 分钟后再试'}
+    }
 
     const res = this.authService?.verifyLogin?.(name, password)
     if (!res || !res.ok) {
-      try { await redis.set(failKey, String(failCount + 1), {EX: 300}) } catch {}
+      const nextFail = failCount + 1
+      const nextIp = ipCount + 1
+      try { await redis.set(failKey, String(nextFail), {EX: 300}) } catch { this._localBump(failKey, 300) }
+      // IP 计数独立衰减（10 分钟），成功登录也不清零——挡住"猜中前猛撞"的脚本
+      if (ipKey) {
+        try { await redis.set(ipKey, String(nextIp), {EX: 600}) } catch { this._localBump(ipKey, 600) }
+      }
       this.authService?.db?.writeLoginLog?.({username: name, ip, ua, success: false, reason: res?.reason || '用户名或密码错误'})
       return {ok: false, reason: res?.reason || '用户名或密码错误'}
     }
 
     // 成功：清空失败计数 + 登录日志 + 更新最后登录时间
     try { await redis.del(failKey) } catch {}
+    this._localClear(failKey)
     const user = res.user
     this.authService?.db?.writeLoginLog?.({username: name, ip, ua, success: true})
     this.authService?.db?.updateUserMeta?.(user.id, {last_login_at: new Date().toISOString()})
@@ -83,7 +127,10 @@ export class LoginService extends Service {
 
   async setQuickLogin(username) {
     let {redisKey, code} = this.getQuickLoginRedisKey(null)
-    let token = this.signToken(username)
+    // 显式注入 super：主人指令通道（#荧后台登录，已过 isMaster 校验）传的是 QQ 号，
+    // 后台内 quickLink 传的是账号名——两者都是受信任的 super 来源，不再依赖拦截器猜角色。
+    const admin = this.authService?.db?.getUserByUsername?.('admin')
+    let token = this.signToken({username: String(username ?? 'admin'), uid: admin?.id ?? null, role: 'super'})
     redis.set(redisKey, token, {EX: 180})
     let webAddress = await getAllWebAddress()
     for (let [key, address] of Object.entries(webAddress)) {
@@ -94,7 +141,7 @@ export class LoginService extends Service {
 
   async getQuickLogin(code) {
     if (!code) {
-      throw new GuobaError('登录失败')
+      throw new YingError('登录失败')
     }
     let {redisKey} = this.getQuickLoginRedisKey(code)
     let token = await redis.get(redisKey)
@@ -102,7 +149,7 @@ export class LoginService extends Service {
       redis.del(redisKey)
       return {token}
     }
-    throw new GuobaError('登录失败')
+    throw new YingError('登录失败')
   }
 
   getQuickLoginRedisKey(code) {
@@ -119,7 +166,7 @@ export class LoginService extends Service {
     let redisKey = `${Constant.REDIS_PREFIX}login-code`
     let code = await redis.get(redisKey)
     if (code) {
-      throw new GuobaError('当前验证码还未失效，请稍后再试')
+      throw new YingError('当前验证码还未失效，请稍后再试')
     } else {
       code = randomString(16)
     }

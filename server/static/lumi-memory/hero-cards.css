@@ -1,0 +1,92 @@
+/* ============================================================
+   记忆体检 · 指标模块卡样式（2026-12-02）
+   配合 hero-cards.js：一个数据一张独立卡，两组（覆盖/证据）。
+   原 .mt-figs 隐藏（保留 DOM），新卡用 --ui-* token。
+   ============================================================ */
+
+/* 隐藏原平铺指标，保留右侧解读卡 */
+html.hc-on .mt-hero .mt-figs { display: none !important; }
+
+/* 铺满：父链是全宽 1887px，卡住宽度的是 MemoryHero 自己的 max-width:1280 + margin auto。
+   模块卡模式下解除，让 8 张卡铺开而不是挤在中间。 */
+html.hc-on .mt-hero[data-v-7fd12d1a] { max-width: none; margin: 0; }
+
+.hc-wrap { display: flex; flex-direction: column; gap: 16px; flex: 1; min-width: 0; }
+
+.hc-group__title {
+  display: flex; align-items: center; gap: 8px;
+  font-size: var(--ui-fs-2, 12px); font-weight: 600; letter-spacing: .04em;
+  color: var(--ui-dim); margin-bottom: 9px;
+}
+.hc-group__title::before {
+  content: ''; width: 3px; height: 12px; border-radius: 2px;
+  background: var(--ui-accent);
+}
+.hc-group.is-evidence .hc-group__title::before { background: var(--ui-ok, #2f7d6a); }
+
+.hc-grid {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+/* 每张卡 = 一个数据模块 */
+.hc-card {
+  display: flex; flex-direction: column;
+  min-width: 0; padding: 14px 15px 13px;
+  background: var(--ui-card);
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-r-s, 8px);
+  transition: border-color .15s ease, transform .15s ease;
+}
+.hc-card:hover { border-color: color-mix(in srgb, var(--ui-accent) 35%, var(--ui-line)); transform: translateY(-1px); }
+
+.hc-card__name {
+  font-size: var(--ui-fs-2, 12px); font-weight: 600;
+  color: var(--ui-dim); line-height: 1.4;
+  margin-bottom: 10px;
+}
+
+.hc-card__value {
+  display: flex; align-items: baseline; gap: 4px;
+  margin-bottom: 8px;
+}
+.hc-card__num {
+  font-size: 30px; font-weight: 650; line-height: 1;
+  letter-spacing: -.03em; font-variant-numeric: tabular-nums;
+  color: var(--ui-text);
+}
+.hc-card__unit {
+  font-size: var(--ui-fs-3, 13px); font-weight: 500; color: var(--ui-dim);
+}
+
+/* 迷你进度条：填充宽卡、传达量级（百分比=真实值，计数=相对本组最大） */
+.hc-card__bar {
+  height: 4px; border-radius: 2px; margin: 2px 0 9px;
+  background: color-mix(in srgb, var(--ui-dim) 12%, transparent);
+  overflow: hidden;
+}
+.hc-card__bar-fill {
+  height: 100%; border-radius: 2px;
+  background: color-mix(in srgb, var(--ui-dim) 45%, transparent);
+  transition: width .3s ease;
+}
+.hc-card__bar-fill.is-pct { background: var(--ui-accent); }
+
+.hc-card__detail {
+  font-size: var(--ui-fs-2, 12px); line-height: 1.5;
+  color: var(--ui-text); opacity: .72;
+  margin-top: auto; overflow-wrap: anywhere;
+}
+
+/* 解读卡：移到模块卡下方通栏，不再挤占卡片宽度 */
+html.hc-on .mt-hero__note[data-hc-note] {
+  flex: none; align-self: stretch; width: auto;
+  margin: 2px 0 0; padding: 12px 16px;
+}
+
+@media (max-width: 1400px) {
+  .hc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 900px) {
+  .hc-grid { grid-template-columns: minmax(0, 1fr); }
+}

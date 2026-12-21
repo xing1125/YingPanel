@@ -1,5 +1,9 @@
 import crypto from 'crypto'
-import {autowired, Service} from '#guoba.framework'
+import fs from 'node:fs'
+import path from 'node:path'
+import YAML from 'yaml'
+import {autowired, Service} from '#ying.framework'
+import {_paths} from '#ying.platform'
 
 const GAME_KEYS = ['gs', 'sr', 'zzz', 'bh3', 'bh2', 'wd']
 
@@ -24,14 +28,21 @@ const DS_SALT = 'xV8v4Qu54lUKrEYFZkJhB8cuOh9Asafs'
 const md5 = (s) => crypto.createHash('md5').update(s).digest('hex')
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
-/** 取 CK 脱敏串：只暴露 ltoken 前 8 位与后 4 位，其余 cookie 一律不显示 */
+/** 取 CK 脱敏串：只暴露 token 前 8 位与后 4 位，其余 cookie 一律不显示 */
 function maskCk(ck) {
   const s = String(ck || '')
   if (!s) return ''
-  const matched = /ltoken=([^;]+)/.exec(s)
-  const token = matched ? matched[1] : s
-  if (token.length <= 12) return 'ltoken=****'
-  return `ltoken=${token.slice(0, 8)}****${token.slice(-4)}`
+  // 2026-12-09：批量续期换出来的是 v2-only cookie（只有 ltoken_v2 / cookie_token_v2），
+  // 原来只认 ltoken= 会让续期成功的号在后台显示成"未存 CK"。v1/v2 都要能取到。
+  const matched = /(?:^|;\s*)(ltoken_v2|cookie_token_v2|cookie_token|ltoken)=([^;]+)/.exec(s)
+  const name = matched ? matched[1] : ''
+  const token = matched ? matched[2] : s
+  if (!name) {
+    if (token.length <= 12) return '****'
+    return `${token.slice(0, 8)}****${token.slice(-4)}`
+  }
+  if (token.length <= 12) return `${name}=****`
+  return `${name}=${token.slice(0, 8)}****${token.slice(-4)}`
 }
 
 function parseUids(json) {
@@ -61,18 +72,34 @@ export class AdminService extends Service {
 
   statsService = autowired('statsService')
 
+  /** 终末地 / 异环的账号数据来自各自插件落盘，统一由 gameSignService 读取 */
+  gameSignService = autowired('gameSignService')
+
   constructor(app) {
     super(app)
+    // Users 表每次请求全表同步扫描会阻塞事件循环；绑定关系变更不频繁，短 TTL 缓存足够。
+    this._bindCache = {ts: 0, map: null}
+    this._bindTtlMs = 15_000
   }
 
   get db() {
     return this.dbService
   }
 
+  /** 绑定关系变更后主动失效缓存（供写操作方调用） */
+  invalidateBindCache() {
+    this._bindCache.ts = 0
+    this._bindCache.map = null
+  }
+
   // ---------------------------------------------------------------- 查询
 
-  /** 读取 ltuid -> [绑定用户标识] 映射 */
+  /** 读取 ltuid -> [绑定用户标识] 映射（15s 缓存，避免高频全表扫描） */
   _bindMap() {
+    const now = Date.now()
+    if (this._bindCache.map && now - this._bindCache.ts < this._bindTtlMs) {
+      return this._bindCache.map
+    }
     const bot = this.db.getBotDb()
     if (!bot) return new Map()
     const map = new Map()
@@ -87,6 +114,7 @@ export class AdminService extends Service {
           map.get(key).push(String(row.id))
         }
       }
+      this._bindCache = {ts: now, map}
     } catch (e) {
       logger.error(`[admin] 读取绑定关系失败：${e.message}`)
     }
@@ -220,6 +248,47 @@ export class AdminService extends Service {
     }
   }
 
+  /**
+   * 批量续期的实时状态（板页「刷新统计」用）。
+   * 数据源：lumi 的 data/ying-memory/ck-refresh.json（running 进度 + lastSummary）
+   * 与 ck-status.json（当前谁还失效）。2 秒缓存，前端轮询不会压到文件。
+   */
+  ckRefreshStatus() {
+    const now = Date.now()
+    if (this._ckStatusCache && now - this._ckStatusCache.ts < 2000) return this._ckStatusCache.data
+    let running = null
+    let last = null
+    let updatedAt = null
+    try {
+      const file = path.join(_paths.data, 'ying-memory', 'ck-refresh.json')
+      const st = JSON.parse(fs.readFileSync(file, 'utf8'))
+      running = st?.running || null
+      last = st?.lastSummary || null
+      updatedAt = st?.lastRunAt || null
+    } catch {
+      /* 还没有状态文件 = 从没跑过 */
+    }
+    const ledger = this._ckLedger()
+    const dead = ledger.dead.size
+    let total = 0
+    try {
+      total = this.db.getBotDb().prepare('SELECT COUNT(*) AS n FROM MysUsers').get().n
+    } catch {
+      total = dead
+    }
+    const data = {
+      running,
+      last,
+      lastRunAt: updatedAt,
+      total,
+      dead,
+      alive: Math.max(0, total - dead),
+      ledgerAt: ledger.at || null
+    }
+    this._ckStatusCache = { ts: now, data }
+    return data
+  }
+
   _statusMap(ltuids) {
     const map = new Map()
     if (!ltuids.length) return map
@@ -234,6 +303,53 @@ export class AdminService extends Service {
       logger.error(`[admin] 读取校验状态失败：${e.message}`)
     }
     return map
+  }
+
+  /**
+   * 运行时 CK 台账（lumi 的 ckPurge 维护，data/ying-memory/ck-status.json）。
+   * 这是"哪条 CK 真的死了"的唯一权威口径 —— account_status 只记录手动校验过的号，覆盖率不全。
+   * UID 列表上的 CK 列就取这里，才能和 #ck状态 / 批量续期的结果对齐。
+   */
+  _ckLedger() {
+    const now = Date.now()
+    if (this._ckLedgerCache && now - this._ckLedgerCache.ts < 30_000) return this._ckLedgerCache
+    const dead = new Set()
+    let at = 0
+    try {
+      const file = path.join(_paths.data, 'ying-memory', 'ck-status.json')
+      const j = JSON.parse(fs.readFileSync(file, 'utf8'))
+      at = Number(j?.at || 0)
+      for (const k of Object.keys(j?.ck || {})) dead.add(String(k))
+    } catch {
+      /* 文件不存在 = 没体检过，按全活处理 */
+    }
+    this._ckLedgerCache = { ts: now, dead, at, refreshable: this._lotusRefreshable() }
+    return this._ckLedgerCache
+  }
+
+  /** 能自动续期的 ltuid：Lotus 档案里有 stoken+mid（批量续期靠它补票/换票） */
+  _lotusRefreshable() {
+    const set = new Set()
+    try {
+      const dir = path.join(_paths.pluginRoot, '..', 'Lotus-Plugin', 'data', 'users')
+      if (!fs.existsSync(dir)) return set
+      for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.yaml') || x.endsWith('.yml'))) {
+        try {
+          const d = YAML.parse(fs.readFileSync(path.join(dir, f), 'utf8'))
+          const a = d?.account
+          const ltuid = String(a?.ltuid || a?.stuid || '').trim()
+          if (!/^\d+$/.test(ltuid)) continue
+          if (!String(a.stoken || '').trim()) continue
+          if (!String(a.mid || a.ltmid_v2 || a.account_mid_v2 || '').trim()) continue
+          set.add(ltuid)
+        } catch {
+          /* 单个档案坏了跳过 */
+        }
+      }
+    } catch (e) {
+      logger?.warn?.(`[admin] 读 Lotus 档案失败：${e.message}`)
+    }
+    return set
   }
 
   /** 只读访问 Yunzai 全局 redis（与 StatsService 保持一致，降级为空） */
@@ -316,6 +432,10 @@ export class AdminService extends Service {
     if (game === 'waves') {
       return this._queryWavesUids({page, size, q})
     }
+    // 终末地 / 异环：数据来自各自插件的登录态文件，一个 QQ 一个角色（终末地可多角色）
+    if (game === 'end' || game === 'nte') {
+      return this._queryLedgerUids(game, {page, size, q})
+    }
 
     const bot = this.db.getBotDb()
     const empty = {total: 0, page, size, list: []}
@@ -345,20 +465,64 @@ export class AdminService extends Service {
 
       const bindMap = this._bindMap()
       const nameMap = this._nameMap()
+      // CK 列取值口径与 #ck状态 / 批量续期完全一致：台账说死才算死；
+      // 死但 Lotus 有 stoken+mid 的标"可补票"（批量任务能救），其余标"需重扫"。
+      const ledger = this._ckLedger()
       const list = rows.map((r) => {
         const bindIds = bindMap.get(Number(r.ltuid)) || []
+        const isDead = ledger.dead.has(String(r.ltuid))
+        const canFix = ledger.refreshable.has(String(r.ltuid))
         return {
           uid: String(r.uid),
           game: r.game,
           ltuid: Number(r.ltuid),
           bindIds,
           bindNames: bindIds.map((id) => nameMap.get(id) || ''),
+          ckStatus: isDead ? 'expired' : 'ok',
+          ckLabel: isDead ? (canFix ? '失效·可补票' : '失效·需重扫') : '有效',
+          canRefresh: canFix,
         }
       })
       return {total, page, size, list}
     } catch (e) {
       logger.error(`[admin] 查询 UID 失败：${e.message}`)
       return empty
+    }
+  }
+
+  /**
+   * 终末地 / 异环 UID 分页（只读）
+   * 数据源：Endfield-Plugin/data/endUser.json（roles[]）、NTE-Plugin/data/nteUser.json（bind_role_id）
+   * 一个角色一行；归属列没有 ltuid，用绑定 QQ 代替。
+   */
+  _queryLedgerUids(game, {page = 1, size = 20, q = ''} = {}) {
+    page = Math.max(1, Number(page) || 1)
+    size = Math.min(100, Math.max(1, Number(size) || 20))
+    const ql = String(q || '').trim().toLowerCase()
+    try {
+      const g = this.gameSignService.getGameUsers(game)
+      const nameMap = this._nameMap()
+      const rows = []
+      for (const u of g.users.values()) {
+        for (const role of u.roleList) {
+          if (ql && !`${role.uid} ${role.name} ${u.qq}`.toLowerCase().includes(ql)) continue
+          rows.push({
+            uid: role.uid,
+            game,
+            ltuid: null,
+            name: role.name || '',
+            bindIds: [u.qq],
+            bindNames: [nameMap.get(u.qq) || ''],
+          })
+        }
+      }
+      rows.sort((a, b) => (a.uid < b.uid ? -1 : a.uid > b.uid ? 1 : 0))
+      const total = rows.length
+      const start = (page - 1) * size
+      return {total, page, size, list: rows.slice(start, start + size)}
+    } catch (e) {
+      logger.error(`[admin] 查询 ${game} UID 失败：${e.message}`)
+      return {total: 0, page, size, list: []}
     }
   }
 

@@ -1,8 +1,8 @@
 import path from 'path'
-import {loadClasses} from '#guoba.framework.utils'
-import {_version, _paths} from '#guoba.platform'
-import {isDev} from '#guoba.adapter'
-import {GitUtils} from '#guoba.utils'
+import {loadClasses} from '#ying.framework.utils'
+import {_version, _paths} from '#ying.platform'
+import {isDev} from '#ying.adapter'
+import {GitUtils} from '#ying.utils'
 import {createHotLoad} from '../hotLoad.js'
 import {reload} from './common.js'
 import {loadV2Apps} from './loadV2.js'
@@ -37,5 +37,5 @@ export async function init(apps) {
   } else {
     await reload()
   }
-  logger.mark(`[Guoba] 欢迎使用锅巴插件，当前版本：${_version}`)
+  logger.mark(`[荧] 欢迎使用荧插件，当前版本：${_version}`)
 }

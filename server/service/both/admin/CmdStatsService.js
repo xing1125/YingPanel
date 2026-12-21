@@ -1,5 +1,5 @@
-import {Service} from '#guoba.framework'
-import {_paths} from '#guoba.platform'
+import {Service} from '#ying.framework'
+import {_paths} from '#ying.platform'
 import path from 'node:path'
 import fs from 'node:fs'
 import zlib from 'node:zlib'

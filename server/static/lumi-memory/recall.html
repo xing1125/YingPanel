@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>召回缺口 · 荧</title>
+<link rel="stylesheet" href="/guoba/lumi-memory/theme.css">
+<style>
+  /* compatibility layer: map old class names onto the shared design system */
+  #summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--gap); margin-bottom: var(--gap); }
+  .s { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 15px 18px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 3px; }
+  .s b { font: 650 28px/1.1 var(--mono); letter-spacing: -.02em; color: var(--ink); }
+  .s span { font-size: 12.5px; color: var(--sub); }
+  .cols { display: grid; grid-template-columns: 1.35fr 1fr; gap: var(--gap); margin-bottom: var(--gap); align-items: start; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 16px 18px; box-shadow: var(--shadow); }
+  .pt { font-weight: 600; font-size: 13.5px; margin-bottom: 10px; color: var(--ink); }
+  .ph { color: var(--mute); font-size: 11.5px; font-weight: 400; margin-left: 8px; }
+  .table-wrap { background: transparent; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { text-align: left; padding: 8px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { color: var(--sub); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .03em; }
+  td.num { font-family: var(--mono); color: var(--ink-2); }
+  .rate { font-family: var(--mono); font-weight: 600; }
+  .rate.hi { color: var(--bad); }
+  .rate.mid { color: var(--warn); }
+  .tr { display: flex; align-items: center; gap: 9px; margin: 6px 0; font-size: 11.5px; }
+  .tr .d { width: 44px; color: var(--mute); font-family: var(--mono); }
+  .tr .b { flex: 1; height: 9px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 99px; overflow: hidden; display: flex; }
+  .tr .b i { background: var(--accent); opacity: .55; height: 100%; }
+  .tr .b b { background: var(--bad); height: 100%; }
+  .tr .n { width: 56px; text-align: right; font-family: var(--mono); color: var(--sub); }
+  .sec { font-weight: 600; font-size: 14px; margin: 6px 0 11px; color: var(--ink); display: flex; align-items: center; gap: 8px; }
+  .sec::before { content: ''; width: 3px; height: 14px; border-radius: 2px; background: var(--accent); }
+  .peers { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; margin-bottom: var(--gap); }
+  .pc { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-md); padding: 11px 13px; box-shadow: var(--shadow); transition: box-shadow .18s ease, transform .18s ease; }
+  .pc:hover { box-shadow: var(--shadow-hover); transform: translateY(-2px); }
+  .pc .pn { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pc .pm { font: 11.5px/1.5 var(--mono); color: var(--mute); margin-top: 3px; }
+  .gc { background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--warn); border-radius: var(--r-md); padding: 11px 13px; margin-bottom: 9px; }
+  .gc.hard { border-left-color: var(--bad); }
+  .q { font-size: 13px; line-height: 1.5; word-break: break-word; color: var(--ink); }
+  .meta { font: 11px/1.5 var(--mono); color: var(--mute); margin-top: 4px; }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .tag { font-size: 11px; border-radius: var(--r-sm); padding: 2px 8px; border: 1px solid var(--line); color: var(--sub); background: var(--panel-2); }
+  .tag.miss { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 30%, transparent); background: var(--bad-soft); }
+  .tag.dedup { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 32%, transparent); background: var(--warn-soft); }
+  .tag.cut { color: var(--sub); }
+  .note { font-size: 11.5px; color: var(--mute); line-height: 1.6; margin: 8px 0 0; }
+  /* 看法召回：三因子明细。长文本必须能折行，否则 nowrap 会把表格顶出容器 */
+  .bs { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--gap); margin-bottom: var(--gap); }
+  .wrap-cell { white-space: normal; min-width: 160px; max-width: 380px; line-height: 1.5; }
+  .k1 { font-family: var(--mono); font-size: 11.5px; color: var(--sub); }
+  @media (max-width: 1100px) { .cols { grid-template-columns: 1fr; } }
+</style>
+<script src="/guoba/lumi-memory/theme-sync.js" defer></script>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <div class="kicker">Recall Gaps · 召回缺口</div>
+      <h1>她哪一轮没想起什么</h1>
+      <div class="sub" id="sub">读取中…</div>
+    </div>
+    <div class="head-actions"><button class="btn" onclick="load(true)">刷新</button></div>
+  </div>
+  <div class="summary" id="summary"></div>
+  <div class="cols">
+    <section class="panel">
+      <div class="pt">四路召回<span class="ph">命中 / 空 / 被去重吃掉</span></div>
+      <table>
+        <thead><tr><th>来源</th><th>命中</th><th>空</th><th>去重损耗</th><th>平均原长</th><th>平均留下</th><th>命中率</th></tr></thead>
+        <tbody id="blocks"></tbody>
+      </table>
+      <div class="pt" style="margin-top:12px">裁剪集中处<span class="ph">按丢字数排序 · 只列裁过的块</span></div>
+      <table>
+        <thead><tr><th>来源</th><th>涉及轮次</th><th>平均原长</th><th>平均留下</th><th>保留率</th></tr></thead>
+        <tbody id="budget"></tbody>
+      </table>
+      <div class="note" id="budgetNote"></div>
+    </section>
+    <section class="panel">
+      <div class="pt">最近 14 天<span class="ph">灰=有召回，红=全空</span></div>
+      <div id="trend"></div>
+    </section>
+  </div>
+  <div class="sec">看法召回<span class="ph" style="font-weight:400;color:var(--mute);font-size:11px"> · 她这轮想起了哪句、为什么是它</span></div>
+  <div class="bs" id="beliefStats"></div>
+  <div class="panel" id="beliefPanel" style="margin-bottom:var(--gap)"></div>
+  <div class="sec">按会话<span class="ph" style="font-weight:400;color:var(--mute);font-size:11px"> · 缺口多的排前面</span></div>
+  <div class="peers" id="peers"></div>
+  <div class="sec">最近缺口<span class="ph" style="font-weight:400;color:var(--mute);font-size:11px"> · 最多 40 轮</span></div>
+  <div id="gaps"></div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id)
+const TOKEN_KEY = 'LUMI__TOKEN__PLAIN'
+const BLOCK_LABEL = { recall: '摘要回忆', timeline: '时间线', past: '往事', old: '副库' }
+const TAG_LABEL = { all_empty: '四路全空', miss: '没搜到', dedup: '被去重', cut: '被裁剪' }
+
+function fmt (t) {
+  if (!t) return '—'
+  const d = new Date(Number(t))
+  const p = (n) => String(n).padStart(2, '0')
+  return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
+}
+function el (tag, cls, text) {
+  const n = document.createElement(tag)
+  if (cls) n.className = cls
+  if (text != null) n.textContent = text
+  return n
+}
+async function load (force) {
+  try {
+    const token = localStorage.getItem(TOKEN_KEY) || ''
+    const qs = force ? '?force=1' : ''
+    const res = await fetch('/guoba/api/admin/lumi/memory/recall' + qs, {
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: token ? { 'guoba-access-token': token } : {}
+    })
+    const json = await res.json().catch(() => ({}))
+    if (!res.ok || json.ok !== true) throw new Error(json.error || json.message || `HTTP ${res.status}`)
+    render(json.result || json.data || {})
+  } catch (e) {
+    $('gaps').innerHTML = '<div class="empty err">' + (e.message || e) + '</div>'
+  }
+}
+
+// 看法召回：三因子 → 综合分。空的时候说清"为什么空"，
+// 不拿"暂无数据"糊过去——这是她这轮有没有立场的唯一入口。
+function renderBeliefs (d) {
+  const b = d.beliefs || {}
+  const sb = $('beliefStats')
+  const pb = $('beliefPanel')
+  sb.innerHTML = ''
+  pb.innerHTML = ''
+  const rounds = Number(b.rounds) || 0
+  if (!rounds) {
+    pb.append(el('div', 'empty', '还没有看法召回记录 —— 重启后写的轮次才带三因子。'))
+    return
+  }
+  const picked = Number(b.picked) || 0
+  // 本页没有 quality 页的 stat()，卡片按 #summary 的 .s 结构手写，样式复用 theme.css
+  const card = (v, l, pct) => {
+    const box = el('div', 's')
+    box.append(el('b', '', String(v)), el('span', '', l))
+    if (pct != null) {
+      const bar = el('div', 'bar')
+      const fill = el('i')
+      fill.style.width = Math.max(0, Math.min(100, pct)) + '%'
+      bar.append(fill)
+      box.append(bar)
+    }
+    return box
+  }
+  sb.append(card(rounds, '记录轮次'))
+  sb.append(card(picked, '想起看法', rounds ? (picked / rounds) * 100 : null))
+  sb.append(card(Number(b.empty) || 0, '没想起'))
+  sb.append(card(Number(b.heated) || 0, '吵架不召'))
+  if (b.avg) sb.append(card(b.avg.mixed, '平均综合分'))
+
+  const wrap = el('div', 'table-wrap')
+  const table = el('table')
+  const hr = el('tr')
+  for (const h of ['时间', '这轮的话', '候选 / 门槛挡', '想起的', 'top1 三因子']) hr.append(el('th', '', h))
+  const thead = el('thead'); thead.append(hr); table.append(thead)
+  const tb = el('tbody')
+  const recent = Array.isArray(b.recent) ? b.recent : []
+  for (const r of recent) {
+    const tr = el('tr')
+    const top = (r.top || [])[0]
+    const k1 = top ? `rel ${top.rel} · imp ${top.imp} · rec ${top.rec} → ${top.mixed}` : '—'
+    tr.append(
+      el('td', 'num', fmt(r.at)),
+      el('td', 'wrap-cell', r.q || '（空）'),
+      el('td', 'num', `${r.cand || 0} / ${r.blocked || 0}`),
+      el('td', 'wrap-cell', (r.picked || []).map((x) => x.v).join(' ｜ ') || (r.skipped === 'heated' ? '吵架，主动不召' : '（没有对得上的）')),
+      el('td', 'k1', k1)
+    )
+    tb.append(tr)
+  }
+  table.append(tb)
+  wrap.append(table)
+  pb.append(
+    el('div', 'pt', `最近 ${recent.length} 轮`),
+    wrap,
+    el('div', 'note', '相关性（rel）只做门槛：至少一个双字词对上才算相关；综合分 = 0.6×rel + 0.25×imp + 0.15×rec。imp 看被想起次数 / 来源 / 是否三观，rec 是 30 天半衰期。')
+  )
+}
+
+function render (d) {
+  const s = d.summary || {}
+  $('sub').textContent = `${s.rounds || 0} 轮召回 · ${s.emptyRate || 0}% 四路全空 · ${s.dedupLost || 0} 轮被去重 · 内容保留 ${s.keepRate || 0}%`
+
+  $('summary').innerHTML = ''
+  ;[
+    ['召回轮次', s.rounds || 0, null],
+    ['四路全空', (s.emptyRate || 0) + '%', s.emptyRate || 0],
+    ['去重损耗', s.dedupLost || 0, null],
+    ['内容保留', (s.keepRate || 0) + '%', s.keepRate || 0]
+  ].forEach(([label, value, pct]) => {
+    const box = el('div', 's')
+    box.append(el('b', '', String(value)), el('span', '', label))
+    // 百分比项加迷你占比条（真实值）；计数项无分母不画
+    if (pct != null) { const bar = el('div', 'bar'); const fill = el('i'); fill.style.width = Math.max(0, Math.min(100, pct)) + '%'; bar.append(fill); box.append(bar) }
+    $('summary').append(box)
+  })
+
+  const tb = $('blocks')
+  tb.innerHTML = ''
+  const rows = Array.isArray(d.blocks) ? d.blocks : []
+  if (!rows.length) tb.append(el('tr'), el('td', '', '暂无召回记录'))
+  for (const b of rows) {
+    const tr = el('tr')
+    const hr = Number(b.hitRate) || 0
+    tr.append(
+      el('td', '', BLOCK_LABEL[b.name] || b.name),
+      el('td', 'num', String(b.hits || 0)),
+      el('td', 'num', String(b.empties || 0)),
+      el('td', 'num', String(b.deduped || 0)),
+      el('td', 'num', String(b.avgLen || 0)),
+      el('td', 'num', String(b.avgAfter || 0)),
+      el('td', 'rate ' + (hr < 60 ? 'hi' : hr < 90 ? 'mid' : ''), hr + '%')
+    )
+    tb.append(tr)
+  }
+  if (!rows.length) tb.innerHTML = '<tr><td colspan="7" class="empty">暂无召回记录</td></tr>'
+
+  const bb = $('budget')
+  bb.innerHTML = ''
+  const budgetRows = Array.isArray(d.budget) ? d.budget : []
+  if (!budgetRows.length) bb.innerHTML = '<tr><td colspan="5" class="empty">没有裁剪记录</td></tr>'
+  for (const b of budgetRows) {
+    const tr2 = el('tr')
+    const kr = Number(b.keepRate) || 0
+    tr2.append(
+      el('td', '', b.name || ''),
+      el('td', 'num', String(b.cut || 0) + ' / ' + (b.rounds || 0)),
+      el('td', 'num', String(b.avgLen || 0)),
+      el('td', 'num', String(b.avgKept || 0)),
+      el('td', 'rate ' + (kr < 70 ? 'hi' : kr < 90 ? 'mid' : ''), kr + '%')
+    )
+    bb.append(tr2)
+  }
+  $('budgetNote').textContent =
+    `「${s.cutRounds || 0} 轮被裁」指至少有一个块被裁过；实际只丢 ${s.cutChars || 0} 字，整体保留 ${s.keepRate || 0}%。`
+
+  const trBox = $('trend')
+  trBox.innerHTML = ''
+  const trend = Array.isArray(d.trend) ? d.trend : []
+  if (!trend.length) trBox.append(el('div', 'empty', '暂无趋势数据。'))
+  const max = Math.max(1, ...trend.map((t) => Number(t.rounds) || 0))
+  for (const t of trend) {
+    const line = el('div', 'tr')
+    const bar = el('div', 'b')
+    const rounds = Number(t.rounds) || 0
+    const empty = Number(t.empty) || 0
+    const gap = Number(t.gap) || 0
+    bar.append(el('i', '', ''), el('b', '', ''))
+    bar.firstChild.style.width = Math.round(((rounds - empty) / max) * 100) + '%'
+    bar.lastChild.style.width = Math.round((empty / max) * 100) + '%'
+    line.append(
+      el('span', 'd', String(t.day || '').slice(5)),
+      bar,
+      el('span', 'n', rounds + ' / ' + gap)
+    )
+    trBox.append(line)
+  }
+
+  renderBeliefs(d)
+
+  const peerBox = $('peers')
+  peerBox.innerHTML = ''
+  const peers = Array.isArray(d.peers) ? d.peers : []
+  if (!peers.length) peerBox.append(el('div', 'empty', '暂无会话记录。'))
+  for (const p of peers) {
+    const card = el('div', 'pc')
+    card.append(
+      el('div', 'pn', p.name || p.peer),
+      el('div', 'pm', `${p.rounds || 0} 轮 · ${p.gaps || 0} 缺口 · ${p.gapRate || 0}%`)
+    )
+    peerBox.append(card)
+  }
+
+  const gapBox = $('gaps')
+  gapBox.innerHTML = ''
+  const gaps = Array.isArray(d.gaps) ? d.gaps : []
+  if (!gaps.length) {
+    gapBox.append(el('div', 'empty', '最近这段没有明显召回缺口。'))
+    return
+  }
+  for (const g of gaps) {
+    const hard = (g.miss || []).length >= 2 || (g.dedup || []).length > 0
+    const card = el('div', 'gc' + (hard ? ' hard' : ''))
+    card.append(
+      el('div', 'q', g.q || '（空问题）'),
+      el('div', 'meta', `${fmt(g.at)} · ${g.scene || '?'} · ${g.peer || ''} · ${g.total || 0} 字`)
+    )
+    const tags = el('div', 'tags')
+    if ((g.miss || []).length + (g.dedup || []).length === 0) tags.append(el('span', 'tag miss', TAG_LABEL.all_empty))
+    for (const n of (g.miss || [])) tags.append(el('span', 'tag miss', TAG_LABEL.miss + ' · ' + n))
+    for (const n of (g.dedup || [])) tags.append(el('span', 'tag dedup', TAG_LABEL.dedup + ' · ' + n))
+    for (const n of (g.cut || []).slice(0, 4)) tags.append(el('span', 'tag cut', TAG_LABEL.cut + ' · ' + n))
+    if ((g.cut || []).length > 4) tags.append(el('span', 'tag cut', '裁剪 +' + ((g.cut.length) - 4)))
+    card.append(tags)
+    gapBox.append(card)
+  }
+}
+
+load(false)
+</script>
+</body>
+</html>

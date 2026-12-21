@@ -1,8 +1,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import zlib from 'node:zlib'
-import {autowired, Service} from '#guoba.framework'
-import {_paths} from '#guoba.platform'
+import {autowired, Service} from '#ying.framework'
+import {_paths} from '#ying.platform'
 
 /**
  * 运行日志中心服务
@@ -13,7 +13,7 @@ import {_paths} from '#guoba.platform'
  *   - 历史文件可能被 gzip 成 `*.log.gz`
  *
  * 行格式（Yunzai logger）：
- *   `[05:23:16.199][ERRO][AI荧2(...), 岑曜(wxid_xxx)][#ds心理][YingAI(showMindFor)] ReferenceError: ...`
+ *   `[05:23:16.199][ERRO][AI荧2(...), 岑曜(wxid_xxx)][#荧 自检][lumi(showCheck)] ReferenceError: ...`
  *   即 `[时间][级别][上下文…] 正文`，随后是续行（缩进的堆栈）。
  *
  * 设计要点：
@@ -31,6 +31,8 @@ const CONSOLE_WINDOW = 4 * 1024 * 1024
 const MAX_DETAIL_LINES = 60
 /** 下载上限 */
 const MAX_DOWNLOAD = 8 * 1024 * 1024
+/** 实时尾部跟随的探测间隔：每 500ms 检查一次文件增长 */
+const TAIL_POLL_MS = 500
 /** 允许的文件名：logs 目录下的 .log / .log.gz */
 const FILE_RE = /^[^\\/:*?"<>|]+\.log(\.gz)?$/i
 
@@ -218,7 +220,8 @@ export class LogService extends Service {
     const maxWindow = isConsole ? CONSOLE_WINDOW : MAX_WINDOW
 
     const {prefix, text} = this._slice(abs, st, gz, maxWindow)
-    const entries = this._parse(text, {name, gz, truncated: prefix > 0, cut: prefix})
+    // 注意：窗口起点落在文件中间时，_slice 已经把首行残片切掉了，这里不要再丢一条
+    const entries = this._parse(text, {name, gz})
 
     let list = entries
     if (level && level !== 'ALL') {
@@ -246,6 +249,111 @@ export class LogService extends Service {
       limit,
       counts: this._countByLevel(entries),
       entries: tail,
+    }
+  }
+
+  /* ------------------------------------------------------------ 实时尾部跟随 (SSE) */
+
+  /** 仅校验文件名/存在性，不开启监听；供 SSE 在写响应头之前先以普通错误响应返回 */
+  validateFile(file) {
+    this._resolve(file)
+  }
+
+  /**
+   * 实时尾部跟随：从 `from` 字节偏移起监听文件增长，把新写入的完整行解析成 entry，
+   * 通过 `onEntries` 增量推给调用方（SSE 用）。文件被清空 / 轮转（size 变小）时回调
+   * `onReset`，由调用方决定重新拉全量。
+   *
+   * 正确性要点：
+   *   - 每次只在 [offset, size) 内找「最后一个 \\n」，只处理它之前的部分；多字节 UTF-8
+   *     字符不会跨越 \\n，因此 subarray(0, nl+1).toString('utf8') 永远从字符边界到字符边界，
+   *     不会乱码。
+   *   - offset 永远停在某个 \\n 之后（或文件头 / EOF），下一次读取起点仍是字符边界。
+   *   - 归档 .gz 不支持（需整体解压，无增量意义）。
+   *
+   * @param {string} file
+   * @param {{level?:string, q?:string, from?:number}} opts
+   * @param {{onEntries?:Function, onReset?:Function}} cbs
+   * @returns {{stop:Function}}
+   */
+  createTail(file, opts = {}, cbs = {}) {
+    const { abs, st, name } = this._resolve(file)
+    if (/\.gz$/i.test(name)) {
+      throw new Error('归档日志（.gz）不支持实时跟随')
+    }
+    let offset = Math.max(0, Number(opts.from) || 0)
+    if (offset > st.size) {
+      offset = st.size
+    }
+    const levelU = String(opts.level || '').toUpperCase()
+    const needle = String(opts.q || '').trim().toLowerCase()
+
+    let lastSize = st.size
+    let stopped = false
+
+    const tick = () => {
+      if (stopped) {
+        return
+      }
+      let cur
+      try {
+        cur = fs.statSync(abs)
+      } catch {
+        // 文件被删除：当作重置，交给调用方处理
+        stopped = true
+        cbs.onReset && cbs.onReset()
+        return
+      }
+      // 被清空或轮转：size 变小
+      if (cur.size < lastSize) {
+        lastSize = cur.size
+        offset = 0
+        cbs.onReset && cbs.onReset()
+        return
+      }
+      if (cur.size === lastSize) {
+        return // 没增长
+      }
+      const len = cur.size - offset
+      const fd = fs.openSync(abs, 'r')
+      let buf
+      try {
+        buf = Buffer.allocUnsafe(len)
+        fs.readSync(fd, buf, 0, len, offset)
+      } finally {
+        fs.closeSync(fd)
+      }
+      const nl = buf.lastIndexOf(0x0a) // 最后一个 \n
+      if (nl === -1) {
+        // 这段还没出现完整行，等下一次探测
+        lastSize = cur.size
+        return
+      }
+      const consume = nl + 1
+      const text = buf.subarray(0, consume).toString('utf8')
+      const entries = this._parse(text, { name, gz: false })
+      let list = entries
+      if (levelU && levelU !== 'ALL') {
+        list = list.filter((e) => e.level === levelU)
+      }
+      if (needle) {
+        list = list.filter(
+          (e) => e.raw.toLowerCase().includes(needle) || e.detail.join('\n').toLowerCase().includes(needle),
+        )
+      }
+      if (list.length) {
+        cbs.onEntries && cbs.onEntries(list)
+      }
+      offset += consume
+      lastSize = cur.size
+    }
+
+    const timer = setInterval(tick, TAIL_POLL_MS)
+    return {
+      stop() {
+        stopped = true
+        clearInterval(timer)
+      },
     }
   }
 
@@ -279,7 +387,7 @@ export class LogService extends Service {
   }
 
   /** 解析成条目（续行并入上一条） */
-  _parse(text, {name, gz, windowed}) {
+  _parse(text, {name, gz}) {
     const lines = stripAnsi(text).split(/\r?\n/)
     const out = []
     let cur = null
@@ -325,10 +433,10 @@ export class LogService extends Service {
       e.msg = e.body !== undefined ? e.body : e.raw.trim()
       delete e.body
     }
-    if (windowed) {
-      // 窗口内第一条可能是半条，丢掉
-      out.shift()
-    }
+    // 曾有一个 `windowed` 分支在这里 out.shift() 丢"窗口内第一条半行"，但调用方传的是
+    // `truncated`，解构出来的 windowed 永远是 undefined —— 这段从未生效。
+    // 而且它本就不该存在：_slice 在 start > 0 时已经把首行残片切掉了，
+    // 再 shift 会白白丢掉一整条正常日志。故删除。
     return out
   }
 

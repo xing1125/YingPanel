@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import {Service, autowired} from '#guoba.framework'
-import {_paths} from '#guoba.platform'
+import {Service, autowired} from '#ying.framework'
+import {_paths} from '#ying.platform'
 
 /**
  * 群战力榜（miao-plugin 的排名数据）

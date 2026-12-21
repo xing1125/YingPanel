@@ -1,7 +1,9 @@
-import {autowired, Service} from '#guoba.framework'
+import {autowired, Service} from '#ying.framework'
 import os from 'node:os'
 import fs from 'node:fs'
 import path from 'node:path'
+import {NS_META, GAME_LABEL, CACHE_TTL, nsOf} from './stats/constants.js'
+
 
 /**
  * 插件数据 / 群数据 统计服务（Redis 聚合）
@@ -21,72 +23,12 @@ import path from 'node:path'
  *   Yz:GM:*              112  群管增强·活跃榜（zset）
  */
 
-/** 命名空间展示元信息 */
-const NS_META = [
-  {ns: 'Yz:count', label: '消息计数', owner: '云崽核心', desc: '按天记录的收/发消息量，是群与用户活跃度的基础数据'},
-  {ns: 'miao:rank', label: '排行数据', owner: 'miao-plugin', desc: '米游社面板角色排行，含 @chatroom 群内排行榜'},
-  {ns: 'miao:profile', label: '玩家档案', owner: 'miao-plugin', desc: '米游社玩家信息快照，按游戏分区'},
-  {ns: 'Yz:cache', label: 'API 缓存', owner: '云崽核心', desc: '米游社接口查询结果缓存，按游戏分区'},
-  {ns: 'CHATGPT', label: 'AI 会话', owner: 'ChatGPT 插件', desc: '大模型对话上下文与配置索引'},
-  {ns: 'Yz:GMx', label: '群日总计', owner: '群管增强', desc: '群消息日汇总，用于活跃统计'},
-  {ns: 'MysAPI', label: '米游社接口', owner: 'MysAPI 层', desc: 'Cookie / 设备指纹等接口态数据'},
-  {ns: 'Yz:group_id', label: '群映射', owner: '云崽核心', desc: '用户与群/会话的关联关系'},
-  {ns: 'Yz:GM', label: '活跃榜', owner: '群管增强', desc: '群成员活跃度排行（日/周/月/年）'},
-  {ns: 'ark-plugin', label: '崩铁深渊', owner: 'ark-plugin', desc: '深渊战绩与排名'},
-  {ns: 'ZZZ', label: '绝区零面板', owner: 'ZZZ-Plugin', desc: '绝区零角色面板缓存'},
-  {ns: 'deepseekJS', label: '角色扮演', owner: 'DeepSeek 插件', desc: '群角色扮演会话状态'},
-  {ns: 'deepseek', label: '角色扮演', owner: 'DeepSeek 插件', desc: '群角色扮演配置'},
-  {ns: 'yenai', label: '椰奶配置', owner: 'yenai-plugin', desc: '插件合并配置缓存'},
-  {ns: 'xiaoyao', label: '逍遥数据', owner: 'xiaoyao-plugin', desc: '插件业务数据'},
-  {ns: 'Yz:waves', label: '鸣潮数据', owner: 'waves-plugin', desc: '鸣潮面板与抽卡数据'},
-  {ns: 'Yz:wavesJs', label: '鸣潮数据', owner: 'waves-plugin', desc: '鸣潮面板与抽卡数据'},
-  {ns: 'Yunzai', label: '核心运行态', owner: '云崽核心', desc: '运行时状态标记'},
-  {ns: 'Yz:other', label: '其他核心数据', owner: '云崽核心', desc: '核心杂项运行数据'},
-]
-
-/**
- * 把 Redis key 归并成命名空间（两级为主）
- * Yz:count:send:msg:...  ->  Yz:count
- * miao:rank:group-...    ->  miao:rank
- * CHATGPT:MESSAGE:xxx    ->  CHATGPT
- */
-function nsOf(key) {
-  const p = key.split(':')
-  const head = p[0]
-  if (head === 'miao') return p.length >= 2 ? `miao:${p[1]}` : 'miao'
-  if (head === 'Yz') {
-    if (p.length < 2) return 'Yz'
-    // waves 系列统一到一个桶
-    if (p[1] === 'wavesJs') return 'Yz:wavesJs'
-    return `Yz:${p[1]}`
-  }
-  if (head === 'Yunzai') return p.length >= 2 ? `Yunzai:${p[1]}` : 'Yunzai'
-  if (head === 'CHATGPT') return 'CHATGPT'
-  if (head === 'deepseekJS') return 'deepseekJS'
-  if (head === 'deepseek') return 'deepseek'
-  return head
-}
-
-/** 游戏代码映射 */
-export const GAME_LABEL = {
-  gs: '原神',
-  sr: '星穹铁道',
-  zzz: '绝区零',
-  bh3: '崩坏3',
-  bh2: '崩坏2',
-  wd: '未定事件簿',
-}
-
-const CACHE_TTL = {
-  histogram: 3 * 60 * 1000,
-  groups: 60 * 1000,
-  trend: 60 * 1000,
-  users: 60 * 1000,
-}
+export {GAME_LABEL}
 
 export class StatsService extends Service {
 
   dbService = autowired('dbService')
+  statsDailyService = autowired('statsDailyService')
 
   constructor(app) {
     super(app)
@@ -610,7 +552,28 @@ export class StatsService extends Service {
   /** 全局消息趋势（按天） */
   async getTrend(days = 14) {
     const agg = await this._aggregateGroups()
-    const trend = (agg.trend || []).slice(-Math.max(1, Math.min(120, Number(days) || 14)))
+    let trend = (agg.trend || []).slice(-Math.max(1, Math.min(120, Number(days) || 14)))
+    /* 日粒度快照合并（《荧底层建议》P2 · 数据层）：
+     * 历史天以快照为准 —— 趋势寄生在 Redis 日期键上，键被清理历史就断；
+     * 快照落在 admin.db 的 stats_daily，回填过 + 每小时采集，删键不再丢历史。
+     * 今天永远用实时值（快照是上一次整点的）。任何异常都静默回退实时趋势。 */
+    try {
+      if (trend.length) {
+        const snap = this.statsDailyService?.mapByDay?.(Math.max(days, 120))
+        if (snap && snap.size) {
+          const today = this._today()
+          const first = trend[0].date
+          const byDate = new Map(trend.map((t) => [t.date, t]))
+          for (const [date, row] of snap) {
+            if (date === today || date < first) continue
+            const hit = byDate.get(date)
+            if (hit) Object.assign(hit, row)
+            else byDate.set(date, {date, recv: row.recv, send: row.send, total: row.total})
+          }
+          trend = [...byDate.values()].sort((a, b) => (a.date < b.date ? -1 : 1))
+        }
+      }
+    } catch {}
     return {available: agg.available, trend, updatedAt: agg.updatedAt}
   }
 
@@ -1232,10 +1195,13 @@ export class StatsService extends Service {
         cpuCores: cpus.length,
       },
       nodeVersion: process.version,
-      /** 锅巴随 Bot 主进程加载，process.uptime 即 Bot 运行时长（秒） */
+      /** 荧随 Bot 主进程加载，process.uptime 即 Bot 运行时长（秒） */
       botUptime: Math.round(process.uptime()),
       osUptime: Math.round(os.uptime()),
       cpuUsage,
+      /** 采样语义（P2-7）：cpuUsage=null 只发生在进程起来后的第一次请求，
+       *  前端据此显示「采样中」而不是把 null 当故障。 */
+      sampling: cpuUsage == null,
       memory: {
         total: memTotal,
         used: memUsed,
@@ -1248,7 +1214,7 @@ export class StatsService extends Service {
         heapPct: proc.heapTotal ? Math.round((proc.heapUsed / proc.heapTotal) * 1000) / 10 : 0,
       },
       disk: this._throttle('disk', 10 * 1000, () => this._readDisk()),
-      /** AI 引擎用量（读 YingAI 落盘文件，插件未装/当日无调用返回 null） */
+      /** 荧（lumi）当日模型用量；未装或今日无调用返回 null */
       ai: this._readAiUsage(),
       logs: this._throttle('logs', 5 * 1000, () => this._readLogs()),
       redis: {keys: redisKeys, version: redisVersion},
@@ -1272,39 +1238,101 @@ export class StatsService extends Service {
   }
 
   /**
-   * AI 用量。直接读 YingAI/data/usage/_global.json，不 import 该插件代码（解耦，未装即 null）。
+   * 荧（lumi）当日模型用量。数据源是插件自己落的 `<dataDir>/usage.json`：
+   *   { "YYYYMMDD": { tokens, calls, models: { [model]: { tokens, calls, tags } } } }
    *
-   * ⚠️ 口径坑：Usage.js 只在「写入时」按 _day 清零，直接读文件拿到的是最后一次写入的快照。
-   * 若 _day 不是今天，说明今天还没有任何模型调用 —— 必须按 0 处理，否则会把昨天的量当今日。
+   * 早于 model 分桶的旧记录只有 { tokens, calls }，此时 byModel 退化成一行汇总，
+   * 并在 `byModelMerged` 标记 true，让前端能说清「这条是汇总、不是真细分」。
+   * 未装插件 / 文件还没生成时返回 null，前端显「—」。
    */
   _readAiUsage() {
     try {
-      const file = path.resolve(process.cwd(), 'plugins/YingAI/data/usage/_global.json')
+      const file = path.join(this._lumiDataDir(), 'usage.json')
       if (!fs.existsSync(file)) return null
-      const raw = JSON.parse(fs.readFileSync(file, 'utf8'))
+      const db = JSON.parse(fs.readFileSync(file, 'utf8')) || {}
       const d = new Date()
-      const today = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`
-      const isToday = String(raw?._day || '') === today
-      const t = raw?.total || {}
-      const byModel = Object.entries(raw?.byModel || {})
-        .map(([model, v]) => ({model, calls: Number(v?.calls) || 0, total: Number(v?.total) || 0}))
-        .sort((a, b) => b.calls - a.calls)
+      const p = (n) => String(n).padStart(2, '0')
+      const today = `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}`
+      const rec = db[today] ?? null
+      const isToday = !!rec
+      const calls = isToday ? Number(rec.calls) || 0 : 0
+      const total = isToday ? Number(rec.tokens) || 0 : 0
+
+      /* ---- 今日按模型分桶 ---- */
+      const byModel = []
+      let fallback = 0
+      const tagMap = new Map()
+      const models = rec?.models
+      if (models && typeof models === 'object') {
+        for (const [model, m] of Object.entries(models)) {
+          const mc = Number(m?.calls) || 0
+          const mt = Number(m?.tokens) || 0
+          byModel.push({model, calls: mc, total: mt})
+          if (m?.tags && typeof m.tags === 'object') {
+            for (const [t, c] of Object.entries(m.tags)) {
+              const n = Number(c) || 0
+              tagMap.set(t, (tagMap.get(t) || 0) + n)
+              if (t !== 'primary') fallback += n
+            }
+          }
+        }
+        byModel.sort((a, b) => b.calls - a.calls || b.total - a.total)
+      }
+      const byModelMerged = !byModel.length
+      if (byModelMerged && calls) byModel.push({model: '荧（汇总）', calls, total})
+
+      /* ---- 近 7 天按模型累计（趋势用） ---- */
+      const dayKeys = Object.keys(db).sort().slice(-7)
+      const modelTrend = new Map()
+      for (const day of dayKeys) {
+        const mm = db[day]?.models
+        if (!mm || typeof mm !== 'object') continue
+        for (const [model, m] of Object.entries(mm)) {
+          const cur = modelTrend.get(model) ?? {model, calls: 0, total: 0}
+          cur.calls += Number(m?.calls) || 0
+          cur.total += Number(m?.tokens) || 0
+          modelTrend.set(model, cur)
+        }
+      }
+
       return {
-        day: raw?._day ?? null,
+        day: isToday ? today : (dayKeys[dayKeys.length - 1] ?? null),
         isToday,
-        calls: isToday ? Number(t.calls) || 0 : 0,
-        prompt: isToday ? Number(t.prompt) || 0 : 0,
-        completion: isToday ? Number(t.completion) || 0 : 0,
-        total: isToday ? Number(t.total) || 0 : 0,
-        byModel: isToday ? byModel : [],
-        rateLimit: {
-          hits: Number(raw?.rateLimit?.hits) || 0,
-          lastAt: Number(raw?.rateLimit?.lastAt) || 0,
-        },
+        calls,
+        prompt: 0,
+        completion: 0,
+        total,
+        byModel,
+        byModelMerged,
+        modelTrend: [...modelTrend.values()].sort((a, b) => b.calls - a.calls),
+        tags: [...tagMap.entries()]
+          .map(([tag, n]) => ({tag, calls: n}))
+          .sort((a, b) => b.calls - a.calls),
+        fallback,
+        rateLimit: {hits: 0, lastAt: 0},
       }
     } catch {
       return null
     }
+  }
+
+  /** 荧的数据目录：环境变量 > config.override/dataDir > 插件内 data/ */
+  _lumiDataDir() {
+    const base = path.resolve(process.cwd(), 'plugins', 'lumi')
+    const env = process.env.YING_DATA_DIR
+    if (env) return env
+    try {
+      let dir = ''
+      for (const f of ['config.yaml', 'config.override.yaml']) {
+        const full = path.join(base, f)
+        if (!fs.existsSync(full)) continue
+        const m = fs.readFileSync(full, 'utf8').match(/^dataDir:\s*(.*)$/m)
+        const v = m ? m[1].trim().replace(/^['"]|['"]$/g, '') : ''
+        if (v && v !== 'null') dir = v
+      }
+      if (dir) return path.isAbsolute(dir) ? dir : path.resolve(base, dir)
+    } catch {}
+    return path.join(base, 'data')
   }
 
   /** 日志体积与最后写入时间（只 stat，不读内容） */

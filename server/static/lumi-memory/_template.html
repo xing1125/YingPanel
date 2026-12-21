@@ -1,0 +1,125 @@
+<!doctype html>
+<!--
+  新增记忆后台页模板（2026-12-02 标准）
+  用法：复制本文件 → 改名 → 改 3 处：①标题文案 ②API 地址 ③renderAll/render 里的字段。
+  已经接好 theme.css（自动获得 polish + DEEPEN 质感）、指标条、搜索、筛选、计数、空状态。
+  不要在页面里写颜色/圆角/阴影——全用 theme.css 的 token 和类名。
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>页面名 · 荧</title>
+<link rel="stylesheet" href="/guoba/lumi-memory/theme.css">
+<style>
+  /* 只放本页特有的样式；颜色/圆角/阴影一律用 theme.css 的 var(--xxx) */
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <div class="kicker">ENGLISH LABEL · 中文名</div>
+      <h1>一句诗意但有信息量的标题</h1>
+      <div class="sub" id="sub">读取中…</div>
+    </div>
+    <div class="head-actions"><button class="btn" onclick="load()">刷新</button></div>
+  </div>
+
+  <div class="stats" id="stats"></div>
+
+  <div class="note">
+    说明文字。<span class="cmd">#荧 命令</span> 是可点击感知的命令样式。
+  </div>
+
+  <div class="toolbar">
+    <div class="search"><input id="q" type="search" placeholder="搜索…" oninput="render()"></div>
+    <div class="filter" id="filter"></div>
+    <span class="result-count" id="count"></span>
+  </div>
+
+  <div class="grid" id="grid"><div class="empty"><div class="big">读取中…</div></div></div>
+</div>
+<script>
+const $ = (id) => document.getElementById(id)
+const TOKEN_KEY = 'LUMI__TOKEN__PLAIN'
+let ROWS = []       // 本页数据
+let FILTER = 'all'  // 当前筛选
+
+function el (tag, cls, text) {
+  const n = document.createElement(tag)
+  if (cls) n.className = cls
+  if (text != null) n.textContent = text   // 用 textContent，别用 innerHTML 拼用户数据
+  return n
+}
+function stat (v, l, cls) {
+  const s = el('div', 'stat' + (cls ? ' ' + cls : ''))
+  s.append(el('div', 'v', String(v)), el('div', 'l', l))
+  return s
+}
+
+async function load () {
+  const grid = $('grid')
+  grid.innerHTML = '<div class="empty"><div class="big">读取中…</div></div>'
+  try {
+    const token = localStorage.getItem(TOKEN_KEY) || ''
+    const res = await fetch('/guoba/api/admin/lumi/REPLACE_ME', {
+      credentials: 'same-origin', cache: 'no-store',
+      headers: token ? { 'guoba-access-token': token } : {}
+    })
+    const json = await res.json().catch(() => ({}))
+    if (!res.ok || json.ok !== true) throw new Error(json.error || json.message || `HTTP ${res.status}`)
+    const d = json.result || json.data || {}
+    ROWS = Array.isArray(d.rows) ? d.rows : []
+    renderAll(d)
+  } catch (e) {
+    grid.innerHTML = ''
+    const x = el('div', 'empty err')
+    x.append(el('div', 'big', '读取失败'), el('div', 'small', e.message || String(e)))
+    grid.append(x)
+  }
+}
+
+function renderAll (d) {
+  $('sub').textContent = `${ROWS.length} 条记录`
+  const stats = $('stats'); stats.innerHTML = ''
+  stats.append(stat(ROWS.length, '记录总数', 'accent'))
+  // TODO: 按本页数据补充 2-3 个指标
+
+  const f = $('filter'); f.innerHTML = ''
+  const mk = (key, label) => {
+    const c = el('button', 'chip' + (FILTER === key ? ' on' : ''), label)
+    c.onclick = () => { FILTER = key; renderAll(d) }
+    f.append(c)
+  }
+  mk('all', `全部 ${ROWS.length}`)
+  // TODO: 按本页维度补筛选
+  render()
+}
+
+function render () {
+  const q = $('q').value.trim().toLowerCase()
+  const rows = ROWS.filter((r) => !q || Object.values(r).join(' ').toLowerCase().includes(q))
+  $('count').textContent = `显示 ${rows.length} / ${ROWS.length}`
+  const grid = $('grid'); grid.innerHTML = ''
+  if (!rows.length) {
+    const e = el('div', 'empty')
+    e.append(el('div', 'big', q ? '没有匹配的记录' : '这里还没有数据'),
+      el('div', 'small', q ? '换个关键词试试。' : '发生对应行为后就会出现。'))
+    grid.append(e); return
+  }
+  for (const r of rows) {
+    const card = el('div', 'card')
+    // TODO: 按本页字段渲染。示例：
+    // const head = el('div', 'card-head')
+    // head.append(el('div', 'nm', r.name || '(无名)'))
+    // card.append(head, el('div', 'card-meta', String(r.value ?? '')))
+    card.append(el('div', 'nm', JSON.stringify(r).slice(0, 120)))
+    grid.append(card)
+  }
+}
+
+load()
+</script>
+</body>
+</html>

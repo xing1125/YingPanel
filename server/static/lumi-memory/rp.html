@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>角色扮演 · 荧</title>
+<link rel="stylesheet" href="/guoba/lumi-memory/theme.css">
+<style>
+  .role-card { padding: 13px 15px; }
+  .role-card .nm { font-size: 14px; }
+  .role-card .preview { font-size: 11.5px; color: var(--sub); margin-top: 3px; line-height: 1.45;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .role-card .wake { font-size: 11px; color: var(--mute); margin-top: 6px; }
+  .role-card .del { border: 1px solid var(--line); background: var(--panel); color: var(--mute);
+    border-radius: var(--r-sm); padding: 3px 9px; font-size: 11px; cursor: pointer; flex-shrink: 0; }
+  .role-card .del:hover { border-color: var(--bad); color: var(--bad); }
+  .cat-head { font-size: 12px; font-weight: 600; color: var(--accent); margin: 4px 0 10px;
+    display: flex; align-items: center; gap: 8px; }
+  .cat-head::before { content: ''; width: 3px; height: 13px; border-radius: 2px; background: var(--accent); }
+  .uid-row { display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 12.5px; }
+  .uid-row:last-child { border-bottom: 0; }
+  .side-card { margin-bottom: var(--gap); }
+  .side-card:last-child { margin-bottom: 0; }
+  .form-row { display: flex; gap: 8px; margin-top: 10px; }
+  .form-row .input { flex: 1; min-width: 0; }
+</style>
+<script src="/guoba/lumi-memory/theme-sync.js" defer></script>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <div class="kicker">Role Play · 角色扮演</div>
+      <h1>私聊里的另一套人格</h1>
+      <div class="sub" id="sub">读取中…</div>
+    </div>
+    <div class="head-actions"><button class="btn" onclick="load()">刷新</button></div>
+  </div>
+
+  <div class="stats" id="stats"></div>
+
+  <div class="note">
+    RP 与荧是两个独立模块、只共用模型网关。<b>只在私聊生效</b>，只有白名单 uid 能用。
+    私聊发 <span class="cmd">#li角色列表 / #li选择角色 &lt;名&gt; / #li扮演 &lt;描述&gt; / #li停止扮演 / #li清除记忆</span> 自行切换；
+    直接叫角色名也能唤醒。RP 记忆独立保存 24 小时内最多 40 条，不进荧的记忆库。
+  </div>
+
+  <div class="cols">
+    <!-- 主区：角色库 -->
+    <div>
+      <div class="toolbar">
+        <div class="search"><input id="roleSearch" type="search" placeholder="搜索角色名 / 分类 / 唤醒词…" oninput="renderRoles()"></div>
+        <span class="result-count" id="roleCount"></span>
+      </div>
+      <div class="grid" id="roles"><div class="empty"><div class="big">读取中…</div></div></div>
+    </div>
+
+    <!-- 侧栏：白名单 + 上传 + 当前用户 -->
+    <div>
+      <div class="card side-card">
+        <div class="section-title">白名单 uid</div>
+        <div id="allowed"></div>
+        <div class="form-row">
+          <input class="input" id="allowedInput" placeholder="多个 uid 用逗号分隔">
+          <button class="btn btn-primary btn-sm" onclick="saveAllowed()">保存</button>
+        </div>
+      </div>
+
+      <div class="card side-card">
+        <div class="section-title">当前在 RP 的用户</div>
+        <div id="users"></div>
+      </div>
+
+      <div class="card side-card">
+        <div class="section-title">上传角色设定（.md ≤8KB）</div>
+        <input class="input" id="fname" placeholder="文件名，如 alice.md">
+        <textarea class="input mt" id="ftext" placeholder="粘贴角色设定全文。开头可写 frontmatter：&#10;---&#10;name: 爱丽丝&#10;description: 旧书店管理员&#10;wake: 爱丽丝, 店主&#10;category: 原创&#10;---&#10;正文设定…"></textarea>
+        <div class="row mt"><button class="btn btn-primary btn-sm" onclick="upload()">上传角色</button></div>
+        <div class="small muted mt" id="msg"></div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+const $ = (id) => document.getElementById(id)
+const TOKEN_KEY = 'LUMI__TOKEN__PLAIN'
+function el (tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n }
+async function api (url, method = 'GET', body) {
+  const t = localStorage.getItem(TOKEN_KEY) || ''
+  const opt = { method, credentials: 'same-origin', cache: 'no-store', headers: t ? { 'guoba-access-token': t } : {} }
+  if (body) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body) }
+  const r = await fetch(url, opt)
+  const j = await r.json().catch(() => ({}))
+  if (!r.ok || j.ok !== true) throw new Error(j.error || j.message || `HTTP ${r.status}`)
+  return j.result || j.data || {}
+}
+function fmt (t) {
+  if (!t) return '—'
+  const d = new Date(Number(t)); const p = (n) => String(n).padStart(2, '0')
+  return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
+}
+function stat (v, l, cls) { const s = el('div', 'stat' + (cls ? ' ' + cls : '')); s.append(el('div', 'v', String(v)), el('div', 'l', l)); return s }
+
+function renderRoles () {
+  const box = $('roles'); box.innerHTML = ''
+  const all = window.__roles || []
+  if (!all.length) { const e = el('div', 'empty'); e.append(el('div', 'big', '还没有角色设定'), el('div', 'small', '用右侧上传框添加一个 .md 角色。')); box.append(e); return }
+  const q = ($('roleSearch')?.value || '').trim().toLowerCase()
+  const rows = all.filter((r) => !q || [r.name, r.category, r.wake, r.preview, r.file].join(' ').toLowerCase().includes(q))
+  $('roleCount').textContent = `显示 ${rows.length} / ${all.length}`
+  if (!rows.length) { const e = el('div', 'empty'); e.append(el('div', 'big', '没有匹配的角色'), el('div', 'small', '换个关键词试试。')); box.append(e); return }
+  const groups = {}
+  for (const r of rows) { const c = r.category || '未分类'; (groups[c] = groups[c] || []).push(r) }
+  const keys = Object.keys(groups).sort((a, b) => groups[b].length - groups[a].length || a.localeCompare(b))
+  for (const cat of keys) {
+    box.append(el('div', 'cat-head', `${cat} · ${groups[cat].length}`))
+    for (const r of groups[cat]) {
+      const card = el('div', 'card role-card')
+      const head = el('div', 'card-head')
+      const left = el('div', 'stack')
+      left.append(el('div', 'nm', r.name || r.file.replace(/\.md$/, '')), el('div', 'preview', r.preview || '（空）'))
+      if (r.wake) {
+        const words = [...new Set(r.wake.split(/[,，]/).map((w) => w.trim().replace(/^@/, '')).filter(Boolean))]
+        left.append(el('div', 'wake', '唤醒：' + words.join(' · ')))
+      }
+      const del = el('button', 'del', '删除'); del.onclick = () => delRole(r.file)
+      head.append(left, del)
+      card.append(head); box.append(card)
+    }
+  }
+}
+
+async function load () {
+  try {
+    const [roles, rp] = await Promise.all([
+      api('/guoba/api/admin/lumi/memory/roles'),
+      api('/guoba/api/admin/lumi/memory/rp')
+    ])
+    const rs = roles || []
+    const uids = rp.allowedUsers || []
+    const users = rp.users || []
+    $('sub').textContent = `${rs.length} 个角色 · ${uids.length} 个白名单 uid · ${users.length} 人在 RP`
+    const stats = $('stats'); stats.innerHTML = ''
+    stats.append(stat(rs.length, '角色总数', 'accent'))
+    stats.append(stat(uids.length, '白名单 uid'))
+    stats.append(stat(users.length, '正在 RP', 'ok'))
+    stats.append(stat([...new Set(rs.map((r) => r.category).filter(Boolean))].length, '角色分类'))
+    window.__roles = rs
+    renderRoles()
+
+    const al = $('allowed'); al.innerHTML = ''
+    if (!uids.length) al.append(el('div', 'small muted', '白名单为空——没有 uid 能进 RP。'))
+    else for (const u of uids) {
+      const row = el('div', 'uid-row')
+      row.append(el('span', 'mono', u), el('span', 'tag ok', '已允许'))
+      al.append(row)
+    }
+    $('allowedInput').value = uids.join(', ')
+
+    const us = $('users'); us.innerHTML = ''
+    if (!users.length) us.append(el('div', 'small muted', '没有用户正在 RP。'))
+    else for (const u of users) {
+      const row = el('div', 'uid-row')
+      const label = u.role === '@dynamic' ? '动态：' + (u.preview || '临时设定') : (u.role || '—').replace(/\.md$/, '')
+      row.append(el('span', 'mono', u.uid), el('span', 'tag', label))
+      us.append(row)
+    }
+  } catch (e) { $('msg').textContent = '读取失败：' + (e.message || e) }
+}
+async function saveAllowed () {
+  const raw = $('allowedInput').value.split(/[,，\s]+/).map((s) => s.trim()).filter(Boolean)
+  try {
+    const r = await api('/guoba/api/admin/lumi/memory/rp/allowed', 'POST', { uids: raw })
+    $('msg').textContent = `白名单已更新（${r.allowedUsers.length} 个 uid）`
+    load()
+  } catch (e) { $('msg').textContent = '失败：' + (e.message || e) }
+}
+async function upload () {
+  const name = $('fname').value.trim(); const text = $('ftext').value
+  if (!name || !text) { $('msg').textContent = '请填文件名和内容'; return }
+  try {
+    $('msg').textContent = '上传中…'
+    const r = await api('/guoba/api/admin/lumi/memory/role/upload', 'POST', { filename: name, text })
+    $('msg').textContent = `已保存 ${r.file}（${r.bytes} 字节）`
+    $('fname').value = ''; $('ftext').value = ''
+    load()
+  } catch (e) { $('msg').textContent = '失败：' + (e.message || e) }
+}
+async function delRole (file) {
+  if (!confirm('删除角色设定 ' + file + '？')) return
+  try {
+    await api('/guoba/api/admin/lumi/memory/role/delete', 'POST', { file })
+    $('msg').textContent = '已删除 ' + file
+    load()
+  } catch (e) { $('msg').textContent = '失败：' + (e.message || e) }
+}
+load()
+</script>
+</body>
+</html>

@@ -1,4 +1,4 @@
-import {autowired, Service} from '#guoba.framework'
+import {autowired, Service} from '#ying.framework'
 
 /**
  * 账号写操作服务
@@ -18,6 +18,12 @@ import {autowired, Service} from '#guoba.framework'
 export class AccountOpsService extends Service {
 
   dbService = autowired('dbService')
+  adminService = autowired('adminService')
+
+  /** 账号绑定关系变动后，让 AdminService 的绑定映射缓存失效 */
+  _invalidate() {
+    try { this.adminService?.invalidateBindCache?.() } catch { /* 无依赖时忽略 */ }
+  }
 
   // ---------------------------------------------------------------- 工具
 
@@ -282,6 +288,7 @@ export class AccountOpsService extends Service {
       target: ids.join(','),
       detail: {deleted, failed: failed.length, detail},
     })
+    if (deleted) this._invalidate()
     return {deleted, failed, detail}
   }
 
@@ -320,6 +327,7 @@ export class AccountOpsService extends Service {
       target: String(user.id),
       detail: {backupId: id, games},
     })
+    this._invalidate()
     return {uid: user.id, restored: true, games}
   }
 

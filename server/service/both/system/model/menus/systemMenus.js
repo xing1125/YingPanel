@@ -7,21 +7,25 @@ export const SystemMenus = {
     component: '/guoba/home/index',
     meta: {
       perm: 'home',
+      group: 'overview',
       title: '首页',
       icon: 'gmg:home',
     },
   },
-  // 账号管理
-  account: {
-    path: '/account',
-    name: 'Account',
-    component: '/guoba/system/account/index',
-    meta: {
-      perm: 'account',
-      title: '账号管理',
-      icon: 'gmg:fingerprint',
-    },
-  },
+  // 账号管理：入口已下线——统一由「账号 → 游戏账户总控」板块承接
+  // （data/boards/pages/game-accounts.html）。后端 /api/admin/accounts/* 写接口保留，
+  // 总控页的删除/恢复调度仍走这套 API；需要编辑 CK/UID 时可临时从板块页引导。
+  // account: {
+  //   path: '/account',
+  //   name: 'Account',
+  //   component: '/guoba/system/account/index',
+  //   meta: {
+  //     perm: 'account',
+  //     group: 'account',
+  //     title: '账号管理',
+  //     icon: 'gmg:fingerprint',
+  //   },
+  // },
   // 游戏 UID（云崽管理后台扩展）
   uid: {
     path: '/uid',
@@ -29,6 +33,7 @@ export const SystemMenus = {
     component: '/guoba/system/uids/index',
     meta: {
       perm: 'uid',
+      group: 'account',
       title: '游戏 UID',
       icon: 'gmg:gamepad',
     },
@@ -40,6 +45,7 @@ export const SystemMenus = {
     component: '/guoba/system/data/index',
     meta: {
       perm: 'data',
+      group: 'system',
       title: '数据管理',
       icon: 'gmg:database',
     },
@@ -51,6 +57,7 @@ export const SystemMenus = {
     component: '/guoba/system/sign/index',
     meta: {
       perm: 'sign',
+      group: 'data',
       title: '签到中心',
       icon: 'gmg:calendar-check',
     },
@@ -63,19 +70,21 @@ export const SystemMenus = {
     component: '/guoba/system/nav-mgr/index',
     meta: {
       perm: 'nav-mgr',
+      group: 'system',
       title: '导航管理',
       icon: 'gmg:nav',
     },
   },
-  // 聊天诊断（YingAI 群聊诊断大屏 · 云崽管理后台扩展）
-  chatDiag: {
-    path: '/chat-diag',
-    name: 'ChatDiag',
-    component: '/guoba/system/chat-diag/index',
+  // 荧（lumi 插件 · 自检 / 好友与群 / 记忆与好感 · 云崽管理后台扩展）
+  lumi: {
+    path: '/lumi',
+    name: 'Lumi',
+    component: '/guoba/system/lumi/index',
     meta: {
-      perm: 'chat-diag',
-      title: '聊天诊断',
-      icon: 'gmg:pulse',
+      perm: 'lumi',
+      group: 'plugin',
+      title: '荧',
+      icon: 'gmg:bot',
     },
   },
   // 控制台（发消息 / 模拟指令 · 云崽管理后台扩展）
@@ -85,6 +94,7 @@ export const SystemMenus = {
     component: '/guoba/system/console/index',
     meta: {
       perm: 'console',
+      group: 'overview',
       title: '控制台',
       icon: 'gmg:console',
     },
@@ -96,6 +106,7 @@ export const SystemMenus = {
     component: '/guoba/system/dbhealth/index',
     meta: {
       perm: 'db-health',
+      group: 'plugin',
       title: '数据健康',
       icon: 'gmg:dbcheck',
     },
@@ -107,6 +118,7 @@ export const SystemMenus = {
     component: '/guoba/system/dashboard/index',
     meta: {
       perm: 'dashboard',
+      group: 'overview',
       title: '数据总览',
       icon: 'gmg:dashboard',
     },
@@ -118,7 +130,20 @@ export const SystemMenus = {
     component: '/guoba/system/screen/index',
     meta: {
       perm: 'screen',
+      group: 'overview',
       title: '状态大屏',
+      icon: 'gmg:gauge',
+    },
+  },
+  // 运行大屏（ComWeChat 客户端实时运行数据 · 云崽管理后台扩展）
+  runtime: {
+    path: '/runtime',
+    name: 'Runtime',
+    component: '/guoba/system/runtime/index',
+    meta: {
+      perm: 'runtime',
+      group: 'overview',
+      title: '运行大屏',
       icon: 'gmg:gauge',
     },
   },
@@ -129,6 +154,7 @@ export const SystemMenus = {
     component: '/guoba/system/sysinfo/index',
     meta: {
       perm: 'sysinfo',
+      group: 'system',
       title: '系统信息',
       icon: 'gmg:cpu',
     },
@@ -140,19 +166,33 @@ export const SystemMenus = {
     component: '/guoba/system/files/index',
     meta: {
       perm: 'files',
+      group: 'content',
       title: '文件管理',
       icon: 'gmg:folder',
     },
   },
-  // 喵喵面板图（云崽管理后台扩展）
+  // 喵喵图库（云崽管理后台扩展）
   miaoImg: {
     path: '/miao-img',
     name: 'MiaoImg',
     component: '/guoba/system/miao-img/index',
     meta: {
       perm: 'miao-img',
-      title: '喵喵面板图',
-      icon: 'gmg:image',
+      group: 'content',
+      title: '喵喵图库',
+      icon: 'gmg:gallery',
+    },
+  },
+  // 攻略图库（Atlas 插件全量攻略图 · 云崽管理后台扩展）
+  atlasImg: {
+    path: '/atlas-img',
+    name: 'AtlasImg',
+    component: '/guoba/system/atlas-img/index',
+    meta: {
+      perm: 'atlas-img',
+      group: 'content',
+      title: '攻略图库',
+      icon: 'gmg:atlas',
     },
   },
   // 群数据（云崽管理后台扩展）
@@ -162,6 +202,7 @@ export const SystemMenus = {
     component: '/guoba/system/groups/index',
     meta: {
       perm: 'groups',
+      group: 'data',
       title: '群数据',
       icon: 'gmg:users',
     },
@@ -173,6 +214,7 @@ export const SystemMenus = {
     component: '/guoba/system/users/index',
     meta: {
       perm: 'users-data',
+      group: 'data',
       title: '用户数据',
       icon: 'gmg:user',
     },
@@ -184,6 +226,7 @@ export const SystemMenus = {
     component: '/guoba/system/rank/index',
     meta: {
       perm: 'rank',
+      group: 'data',
       title: '群战力榜',
       icon: 'gmg:gauge',
     },
@@ -195,21 +238,12 @@ export const SystemMenus = {
     component: '/guoba/system/scheduler/index',
     meta: {
       perm: 'scheduler',
+      group: 'data',
       title: '定时任务',
       icon: 'gmg:pulse',
     },
   },
-  // AI 私聊（YingAIPrivate · 云崽管理后台扩展）
-  yingai: {
-    path: '/yingai',
-    name: 'YingAi',
-    component: '/guoba/system/yingai/index',
-    meta: {
-      perm: 'yingai',
-      title: 'AI 私聊',
-      icon: 'gmg:bot',
-    },
-  },
+  // AI 私聊已下线，面板并入「荧」页
   // 插件健康（加载状态/数据体积 · 云崽管理后台扩展）
   pluginHealth: {
     path: '/plugin-health',
@@ -217,6 +251,7 @@ export const SystemMenus = {
     component: '/guoba/system/pluginhealth/index',
     meta: {
       perm: 'plugin-health',
+      group: 'plugin',
       title: '插件健康',
       icon: 'gmg:pulse',
     },
@@ -228,6 +263,7 @@ export const SystemMenus = {
     component: '/guoba/system/cmdstats/index',
     meta: {
       perm: 'cmd-stats',
+      group: 'data',
       title: '指令统计',
       icon: 'gmg:plugin-chart',
     },
@@ -239,21 +275,12 @@ export const SystemMenus = {
     component: '/guoba/system/alertcenter/index',
     meta: {
       perm: 'alert-center',
+      group: 'plugin',
       title: '告警中心',
       icon: 'gmg:bell',
     },
   },
-  // 荧之心智（YingAI 记忆/关系/情绪观测 · 云崽管理后台扩展）
-  yingMind: {
-    path: '/ying-mind',
-    name: 'YingMind',
-    component: '/guoba/system/yingmind/index',
-    meta: {
-      perm: 'ying-mind',
-      title: '荧之心智',
-      icon: 'gmg:heart',
-    },
-  },
+  // 荧之心智已下线，相关观测并入「荧」页
   // 插件数据（云崽管理后台扩展）
   pluginsData: {
     path: '/plugins-data',
@@ -261,6 +288,7 @@ export const SystemMenus = {
     component: '/guoba/system/plugins/index',
     meta: {
       perm: 'plugins-data',
+      group: 'plugin',
       title: '插件数据',
       icon: 'gmg:puzzle',
     },
@@ -272,6 +300,7 @@ export const SystemMenus = {
     component: '/guoba/config/index',
     meta: {
       perm: 'config',
+      group: 'system',
       title: '配置管理',
       icon: 'gmg:sliders',
     },
@@ -283,6 +312,7 @@ export const SystemMenus = {
     component: '/guoba/system/sys-users/index',
     meta: {
       perm: 'sys-users',
+      group: 'account',
       title: '后台用户',
       icon: 'gmg:shield',
     },
@@ -294,6 +324,7 @@ export const SystemMenus = {
     component: '/guoba/system/audit/index',
     meta: {
       perm: 'audit',
+      group: 'account',
       title: '审计日志',
       icon: 'gmg:clipboard',
     },
@@ -306,6 +337,7 @@ export const SystemMenus = {
     component: '/guoba/system/logs/index',
     meta: {
       perm: 'logs',
+      group: 'account',
       title: '运行日志',
       icon: 'gmg:terminal',
     },
@@ -316,6 +348,7 @@ export const SystemMenus = {
     component: '/guoba/about/index',
     meta: {
       perm: 'about',
+      group: 'system',
       title: '关于',
       icon: 'gmg:info',
     },

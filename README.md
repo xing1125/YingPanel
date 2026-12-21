@@ -2,7 +2,7 @@
 
 `YingPanel` 是 `Yunzai-Bot` 的后台管理面板，提供配置、插件、数据、审计等一整套图形化运维界面。
 
-> 本项目 fork 自开源项目 [Guoba-Plugin](https://github.com/guoba-yunzai/guoba-plugin)（锅巴插件），
+> 本项目 fork 自开源项目 [Guoba-Plugin](https://github.com/guoba-yunzai/guoba-plugin)，
 > 在此基础上做了深度定制：品牌与图标重制、控制台重新设计、全站设计系统统一、移动端适配、数据库健康与备份面板等。
 > 插件目录名、路由前缀与包名仍沿用 `guoba`，属于技术标识，不影响使用。
 

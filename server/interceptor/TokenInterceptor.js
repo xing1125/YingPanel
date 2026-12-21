@@ -1,10 +1,21 @@
 import jwt from 'jsonwebtoken'
-import {autowired, Interceptor, Result} from "#guoba.framework";
-import {_paths, cfg, Constant} from "#guoba.platform";
+import {autowired, Interceptor, Result} from "#ying.framework";
+import {_paths, cfg, Constant} from "#ying.platform";
 
 // 弱令牌（只能用来访问静态资源等）
 const liteInclude = [
   new RegExp('^/api/plugin/miao/help/theme/.+'),
+  // 自定义板块页面壳：iframe 带不上 header，frameSrc 用 ?token=<liteToken> 取静态 HTML。
+  // 只放页面外壳；板块数据/编辑接口仍走完整 token，不受此白名单影响。
+  new RegExp('^/api/admin/boards/page/[^/]+$'),
+  // 荧的形象资产：<img>/<iframe>/<video> 带不上 header，用 query 传 liteToken。
+  // 全部是只读静态资源（立绘/表情/房间页），无数据写入，弱令牌足够；
+  // 避免把完整 JWT 拼进 URL 泄漏到浏览器历史/代理日志/Referer。
+  new RegExp('^/api/admin/lumi/memory/media$'),
+  new RegExp('^/api/admin/lumi/memory/room$'),
+  // 房间实时状态（2026-12-15）：房间窗里的 30 秒轮询，只读 JSON，liteToken 足够
+  new RegExp('^/api/admin/lumi/memory/room/state$'),
+  new RegExp('^/api/admin/lumi/memory/room-video$'),
 ]
 
 // 需要拦截的路径
@@ -16,9 +27,18 @@ const include = [
 // 不需要拦截的路径
 const exclude = [
   new RegExp('^/api/login'),
-  new RegExp('^/api/helper/transit'),
+  // /api/helper/transit 已移除免鉴权：原为「任意人可用的开放代理」，
+  // 现在走正常 token + RBAC（GET=read 登录即可，POST 等=data:write）。
+  // SSRF 防护（DNS 解析后校验真实 IP）保留在 HelperService.transitRequest 里。
+  // release_port 仍免鉴权：它是启动竞争时本机自用的，且有 isLoopbackAddress 校验。
   new RegExp('^/api/helper/release_port'),
   new RegExp('^/api/plugin/s/.+/icon'),
+  // 板块内置静态资源（three.js 等）：纯公开脚本，无数据，不需要 token。
+  // 页面 HTML 因此不用写死任何令牌——liteToken 重启会变，写进文件必然过期。
+  new RegExp('^/api/admin/boards/asset/[^/]+$'),
+  // Vue 板块组件脚本：ES Module import 带不上 header，同 asset 公开；
+  // 脚本内不含数据，数据一律走带鉴权的 /data/:source。只吐 renderMode=vue 的注册板块。
+  new RegExp('^/api/admin/boards/vue/[^/]+$'),
 ]
 
 /**
@@ -53,6 +73,11 @@ export default class TokenInterceptor extends Interceptor {
       if (!token) {
         token = req.headers[Constant.TOKEN_KEY]
       }
+      // 自定义板块页面（iframe 自包含 HTML）约定用 TOKEN__ 头携带登录令牌——
+      // 与主应用的头名二选一；Node 会把请求头名统一转成全小写，所以读 'token__'。
+      if (!token) {
+        token = req.headers['token__']
+      }
       if (token) {
         // 判断是否是弱令牌
         if (token.length === 8 && token === this.systemService.getLiteToken()) {
@@ -64,6 +89,16 @@ export default class TokenInterceptor extends Interceptor {
           let redisKey = Constant.REDIS_PREFIX + 'access-token:' + token
           let redisToken = await redis.get(redisKey)
           if (redisToken) {
+            // 滑动续期：剩余有效期不足 12 小时就续到 24 小时。
+            // 目的：只要还在用面板就不会"用着用着突然掉线"；闲置超过 24 小时才真正过期。
+            try {
+              const ttl = await redis.ttl(redisKey)
+              if (typeof ttl === 'number' && ttl > 0 && ttl < 12 * 3600) {
+                await redis.expire(redisKey, 24 * 3600)
+              }
+            } catch (e) {
+              // 续期失败不影响本次请求
+            }
             try {
               const payload = jwt.verify(redisToken, cfg.getJwtSecret())
               const user = this._resolveUser(payload)
@@ -91,24 +126,27 @@ export default class TokenInterceptor extends Interceptor {
   }
 
   /**
-   * 还原登录用户：旧 token 只有 username，回查数据库补齐 uid/role，
-   * 保证升级前的登录态不会因缺角色而被判定为无权限。
+   * 还原登录用户：旧 token 只有 username，回查数据库补齐 uid/role。
+   *
+   * 安全基线：查不到账号时一律降级为 viewer，绝不再猜 super。
+   * 受信任的 super 来源（主人验证码登录 / #荧后台登录快速码 / 密码登录）
+   * 已在 LoginService 签名时显式写入 role:'super'，不依赖这里的兜底。
    */
   _resolveUser(payload) {
-    if (!payload) return {username: 'admin', role: 'super'}
+    if (!payload) return {username: '', role: 'viewer'}
     if (typeof payload === 'string') {
       const row = this._lookup(payload)
-      return {username: payload, uid: row?.id ?? null, role: row?.role ?? 'super'}
+      return {username: payload, uid: row?.id ?? null, role: row?.role ?? 'viewer'}
     }
     const user = {...payload}
     if (user.role == null || user.uid == null) {
       const row = this._lookup(user.username)
       if (row) {
         user.uid = row.id
-        user.role = row.role
+        user.role = user.role ?? row.role
       } else {
-        // 无对应后台账号（历史 token / 验证码通道）：按内置超管处理
-        user.role = user.role ?? 'super'
+        // 无对应后台账号且 token 未声明角色：按只读处理（fail-closed）
+        user.role = user.role ?? 'viewer'
       }
     }
     return user
@@ -123,15 +161,21 @@ export default class TokenInterceptor extends Interceptor {
     }
   }
 
-  /** 权限判定：失败不影响主流程（服务异常时降级放行，靠 Controller 自行兜底） */
+  /**
+   * 权限判定：鉴权链路必须 fail-closed。
+   * 权限服务异常时若放行，等于绕过整个 RBAC；宁可拒绝本次请求，也不能降级。
+   */
   _guard(user, method, path) {
     try {
       const permService = this.permService
-      if (!permService?.guard) return {ok: true, op: 'read'}
+      if (!permService?.guard) {
+        logger?.error?.(`[荧] 权限服务未就绪，已拒绝请求：${path}`)
+        return {ok: false, op: '', reason: '权限服务未就绪，请稍后重试'}
+      }
       return permService.guard(user, method, path)
     } catch (e) {
-      logger?.warn?.(`[Guoba] 权限判定异常，已降级放行：${e.message}`)
-      return {ok: true, op: 'read'}
+      logger?.error?.(`[荧] 权限判定异常，已拒绝请求：${e.message}`)
+      return {ok: false, op: '', reason: '权限判定异常，已拒绝本次请求'}
     }
   }
 

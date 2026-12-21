@@ -1,8 +1,8 @@
-import { autowired } from '#guoba.framework'
-import { makeForwardMsg } from '#guoba.utils'
-import { cfg } from '#guoba.platform'
+import { autowired } from '#ying.framework'
+import { makeForwardMsg } from '#ying.utils'
+import { cfg } from '#ying.platform'
 
-export class GuobaLogin extends plugin {
+export class YingLogin extends plugin {
   loginService = autowired('loginService')
 
   constructor (e) {
@@ -13,8 +13,8 @@ export class GuobaLogin extends plugin {
       priority: 100,
       rule: [
         {
-          // 保留「锅巴」旧名做兼容：改名后主人手滑打旧指令也能登录
-          reg: '^#?(荧后台|锅巴)(登录|登陆)$',
+          // 保留「荧」旧名做兼容：改名后主人手滑打旧指令也能登录
+          reg: '^#?(荧后台|荧)(登录|登陆)$',
           fnc: 'login'
         }
       ]

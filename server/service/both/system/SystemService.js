@@ -1,12 +1,12 @@
 import os from 'os'
 import fs from 'fs'
 import path from 'path'
-import {Service, GuobaError} from '#guoba.framework';
-import {mkdirSync} from '#guoba.utils'
-import {diskInfo} from '#guoba.libs'
+import {Service, YingError} from '#ying.framework';
+import {mkdirSync} from '#ying.utils'
+import {diskInfo} from '#ying.libs'
 import {liteToken} from './model/tokens.js'
 
-const {GI} = Guoba.createImport(import.meta.url)
+const {GI} = Ying.createImport(import.meta.url)
 const {useMenuList} = await GI('./model/menus/index.js')
 
 export class SystemService extends Service {
@@ -31,7 +31,7 @@ export class SystemService extends Service {
   createDir(parentPath, dirName) {
     let joinPath = path.join(parentPath, dirName)
     if (fs.existsSync(joinPath)) {
-      throw new GuobaError('目录已存在！')
+      throw new YingError('目录已存在！')
     }
     return mkdirSync(joinPath)
   }
@@ -68,7 +68,7 @@ export class SystemService extends Service {
    */
   async getFsTreeChildren(parentPath, onlyDir = true) {
     if (!fs.existsSync(parentPath)) {
-      throw new GuobaError('目录不存在！')
+      throw new YingError('目录不存在！')
     }
     let children = []
     let childNames = fs.readdirSync(parentPath)

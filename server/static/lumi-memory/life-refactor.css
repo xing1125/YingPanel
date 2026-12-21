@@ -1,0 +1,114 @@
+/* ============================================================
+   生活页整体重构样式（2026-12-02）
+   配合 life-refactor.js：回退时间轴淡化 + 统一卡片语言 + 视频按来源两栏。
+   不动打包 LifeTab JS / VNode，只覆盖外观与外挂容器。
+   ============================================================ */
+
+/* ── 1. 回退我改坏的时间轴淡化（"不如之前"的元凶） ── */
+html.lr-on:not(.lfe-expanded) .tl .row.is-past,
+html.lr-on:not(.lfe-expanded) .tl .row.is-future {
+  opacity: 1 !important;
+}
+html.lr-on .tl .row { opacity: 1 !important; }
+
+/* 时间轴条目改成独立行卡 */
+html.lr-on .tl .row {
+  background: var(--ui-card);
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-r-s, 8px);
+  padding: 8px 12px;
+  margin-bottom: 6px;
+}
+
+/* ── 2. 统一卡片语言：所有 side 小卡一个规范 ── */
+html.lr-on .side__grp.side__card {
+  background: var(--ui-card);
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-r-m, 10px);
+  padding: 14px 16px;
+  display: flex; flex-direction: column; gap: 8px;
+}
+html.lr-on .side__hd {
+  font-size: var(--ui-fs-2, 12px); font-weight: 600; color: var(--ui-dim);
+  margin-bottom: 2px;
+}
+/* ── 侧栏铺满：健康度卡 + chips + 卡片集都占满整列 ── */
+/* .side 是 flex column，子项默认按内容收缩 → 健康度卡只有 272px，右边空白。强制撑满。 */
+html.lr-on .side > * { width: 100%; }
+html.lr-on .lfe-health.side__card { width: 100%; box-sizing: border-box; }
+
+/* .side__cards 原生就是 2 列 grid，直接用它，不再套外层网格（双重嵌套会把卡压成半宽）。 */
+html.lr-on .side__cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-items: stretch;
+}
+html.lr-on .side__cards > .side__grp { min-width: 0; }
+
+/* ── 第二行整行卡带：世界怎么回的 / 以前的你 / 兴趣（跨两列，3 等分） ── */
+.lr-left-extra {
+  grid-column: 1 / -1;              /* 跨整个 life__body 两列，右栏下方不再空 */
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  align-items: stretch;             /* 三卡等高，框齐 */
+}
+.lr-left-extra > .side__grp { min-width: 0; margin: 0; align-self: stretch; height: auto; }
+/* 兼容：如果页面上还残留旧的外挂网格容器，让它也铺满 */
+html.lr-on .lr-side-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px; width: 100%;
+}
+
+/* ── 3. 视频按来源两栏 ── */
+html.lr-on .wband__list { display: block; }
+.lr-wgroup { margin-bottom: 14px; }
+.lr-wgroup:last-child { margin-bottom: 0; }
+.lr-wgroup__hd {
+  display: flex; align-items: baseline; gap: 8px; margin-bottom: 9px;
+  font-size: var(--ui-fs-2, 12px);
+}
+.lr-wgroup__hd b { color: var(--ui-text); font-weight: 600; }
+.lr-wgroup.is-bili .lr-wgroup__hd b { color: var(--ui-accent); }
+/* 2026-12-21：三行平台各 5 列（B站 / 抖音 / 微博 每行 5 个） */
+.lr-wgroup.is-weibo .lr-wgroup__hd b { color: #d9534f; }
+.lr-wgroup.is-other .lr-wgroup__hd b { color: var(--ui-dim); }
+.lr-wgroup__hd span { color: var(--ui-dim); font-size: var(--ui-fs-1, 11px); }
+.lr-wgroup__grid {
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px;
+}
+.lr-wgroup__grid > .lr-wempty {
+  grid-column: 1 / -1; padding: 10px 12px; border: 1px dashed var(--ui-line);
+  border-radius: var(--ui-r-s, 8px); color: var(--ui-dim-2); font-size: var(--ui-fs-1, 11px);
+}
+/* 每张视频卡统一外观 */
+.lr-wgroup__grid > .wcard {
+  background: var(--ui-card);
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-r-s, 8px);
+  padding: 10px 12px;
+  min-width: 0;
+  transition: border-color .15s ease;
+}
+.lr-wgroup__grid > .wcard:hover { border-color: color-mix(in srgb, var(--ui-accent) 35%, var(--ui-line)); }
+
+/* ── 4. 视频带整体：从底部视觉上提到主区之后（靠 margin/顺序） ── */
+html.lr-on .wband {
+  border-radius: var(--ui-r-m, 10px);
+  border: 1px solid var(--ui-line);
+  padding: 14px 16px;
+}
+html.lr-on .wband__hd { margin-bottom: 10px; }
+
+@media (max-width: 1400px) {
+  .lr-side-grid { grid-template-columns: minmax(0, 1fr); }
+  /* 窄屏降为 3 列；1200 以下 2 列，700 以下 1 列 —— 桌面默认仍是每行 5 个 */
+  .lr-wgroup__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 1200px) {
+  .lr-wgroup__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 680px) {
+  .lr-wgroup__grid { grid-template-columns: minmax(0, 1fr); }
+}

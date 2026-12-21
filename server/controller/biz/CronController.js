@@ -1,5 +1,5 @@
-import {autowired, Result} from '#guoba.framework'
-import {ApiController} from '#guoba.platform'
+import {autowired, Result} from '#ying.framework'
+import {ApiController} from '#ying.platform'
 
 /**
  * 定时任务中心接口
@@ -18,9 +18,10 @@ import {ApiController} from '#guoba.platform'
 export default class CronController extends ApiController {
 
   cronService = autowired('cronService')
+  dbService = autowired('dbService')
 
-  constructor(guobaApp) {
-    super('/admin/cron', guobaApp)
+  constructor(yingApp) {
+    super('/admin/cron', yingApp)
     this._hits = new Map()
   }
 
@@ -113,6 +114,16 @@ export default class CronController extends ApiController {
     const id = Number(req.body?.id)
     if (!id) return Result.error('缺少任务 ID')
     if (!this._rateLimit(req, 'cron.run', 10)) return Result.error('执行太频繁，请等一会儿再试')
+    // runNow 可触发 script/webhook/restart，必须先落审计（操作码已提 system:write）
+    try {
+      this.dbService?.writeAudit?.({
+        actor: this._actor(req),
+        action: 'cron.run-now',
+        target: String(id),
+        detail: '手动立即执行定时任务',
+        ip: String(req.ip || req.socket?.remoteAddress || ''),
+      })
+    } catch { /* 审计失败不阻断主流程 */ }
     try {
       const res = await this.cronService.runNow(id, this._actor(req))
       return Result.ok(res)

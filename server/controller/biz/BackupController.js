@@ -1,5 +1,5 @@
-import {autowired, Result} from '#guoba.framework'
-import {ApiController} from '#guoba.platform'
+import {autowired, Result} from '#ying.framework'
+import {ApiController} from '#ying.platform'
 
 /**
  * 数据健康与备份接口
@@ -21,8 +21,8 @@ export default class BackupController extends ApiController {
   /** 限流计数：action:ip -> 时间戳数组 */
   _hits = new Map()
 
-  constructor(guobaApp) {
-    super('/admin/db', guobaApp)
+  constructor(yingApp) {
+    super('/admin/db', yingApp)
   }
 
   registerRouters() {

@@ -1,5 +1,5 @@
-import {Result, Decorator} from "#guoba.framework";
-import {Constant} from "#guoba.platform";
+import {Result, Decorator} from "#ying.framework";
+import {Constant} from "#ying.platform";
 
 export default class RedisDecorator extends Decorator {
   constructor(cacheKey, config) {

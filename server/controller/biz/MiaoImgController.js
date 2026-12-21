@@ -1,21 +1,27 @@
 import fs from 'node:fs'
 import multer from 'multer'
-import {autowired, Result} from '#guoba.framework'
-import {ApiController} from '#guoba.platform'
+import {autowired, Result} from '#ying.framework'
+import {ApiController} from '#ying.platform'
 
 /**
- * 喵喵面板图 / 角色图片管理接口（/api/admin/miao-img）
+ * 喵喵面板图 / 角色图库管理接口（/api/admin/miao-img）
  *
- * 在后台替代聊天指令 `#上传xx面板图` / `#上传xx图片`：
- *   GET  /characters?kind=profile|character|art   有图的角色清单
- *   GET  /catalog?kind=profile|character|art      角色总表（官方角色+星级+属性，供筛选网格）
- *   GET  /list?kind=&name=                    某角色图片列表
- *   POST /upload   (multipart: kind,name,files[])  上传（md5 命名，与喵喵约定一致）
- *   POST /mkdir    {kind,name}                  创建角色目录（幂等，先建文件夹可手动复制图片）
- *   POST /rename   {kind,name,from,to}          重命名图片（可改后缀，白名单+magic number 校验）
- *   POST /rename-dir {kind,from,to}             重命名角色目录
- *   POST /delete   {kind,name,file,confirm}        删除（移入回收站）
- *   GET  /img?rel=                                 图片二进制预览（rel 限定在图片目录内）
+ * 图库类型（kind）与 miao-plugin 的真实链路一一对应：
+ *   profile  面板图   resources/profile/normal-character/<角色>/   只喂 #角色面板
+ *   root     插画根层 character-img/<角色>/ + miao-res-plus/.../<角色>/
+ *   upload   我上传的 character-img/<角色>/upload/
+ *   se       私藏     character-img/<角色>/se/ + miao-res-plus/.../<角色>/se/
+ *   ↑ root / upload / se 在聊天时混合抽取，#角色图片 = #角色写真
+ *
+ *   GET  /characters?kind=          有图的角色清单（旧接口，前端已改用 catalog）
+ *   GET  /catalog?kind=             角色总表（官方角色+星级+属性+各槽位张数）
+ *   GET  /list?kind=&name=          某角色图片列表（跨图包合并，带 src / dup 标记）
+ *   POST /upload   (multipart: kind,name,files[])  上传（md5 命名，落到可写源）
+ *   POST /mkdir    {kind,name}                      创建角色目录（幂等）
+ *   POST /rename   {kind,name,from,to,src}          重命名图片（可改后缀，白名单+magic number 校验）
+ *   POST /rename-dir {kind,from,to}                 重命名角色目录（全库同名目录一起动）
+ *   POST /delete   {kind,name,file,src,confirm}     删除（移入回收站）
+ *   GET  /img?rel=                                  图片二进制预览（rel 限定在图库目录内）
  *
  * ⚠️ 框架 loadHelper 已在所有 POST 上全局注册 multer（upload.any()，磁盘存储），
  *    请求体到达这里时已被解析：直接用 req.files / req.body，勿再重复解析。
@@ -24,8 +30,8 @@ export default class MiaoImgController extends ApiController {
 
   miaoImgService = autowired('miaoImgService')
 
-  constructor(guobaApp) {
-    super('/admin/miao-img', guobaApp)
+  constructor(yingApp) {
+    super('/admin/miao-img', yingApp)
     this._hits = new Map()
     // 兜底：极少数情况下全局 multer 未接管时自行解析（内存存储）
     this._upload = multer({
@@ -173,6 +179,7 @@ export default class MiaoImgController extends ApiController {
         String(req.body?.name || ''),
         String(req.body?.from || ''),
         String(req.body?.to || ''),
+        String(req.body?.src || ''),
         this._ctx(req),
       )
       return Result.ok(data)
@@ -210,6 +217,7 @@ export default class MiaoImgController extends ApiController {
         String(req.body?.kind || ''),
         String(req.body?.name || ''),
         String(req.body?.file || ''),
+        String(req.body?.src || ''),
         this._ctx(req),
       )
       return Result.ok(data)

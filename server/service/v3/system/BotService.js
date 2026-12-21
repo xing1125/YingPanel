@@ -1,6 +1,6 @@
-import { MysInfo, MysUser } from '#guoba.adapter'
+import { MysInfo, MysUser } from '#ying.adapter'
 
-const IBotService = await Guoba.GID('#/service/interface/IBotService.js')
+const IBotService = await Ying.GID('#/service/interface/IBotService.js')
 
 export class BotService extends IBotService {
   constructor(app) {

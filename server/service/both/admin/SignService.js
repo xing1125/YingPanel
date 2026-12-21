@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import {autowired, Service} from '#guoba.framework'
-import {_paths} from '#guoba.platform'
+import {autowired, Service} from '#ying.framework'
+import {_paths} from '#ying.platform'
 
 /**
  * 游戏签到数据服务
@@ -167,6 +167,19 @@ export class SignService extends Service {
     this.filePath = path.join(pluginsRoot, 'Lotus-Plugin', 'data', 'audit', 'checkin.jsonl')
     this._cache = null
     this._cacheKey = ''
+    // getIssues 每次全表扫 MysUsers(含 ck) + Users，短 TTL 缓存原始行，避免阻塞事件循环
+    this._rowsCache = new Map()
+    this._rowsTtlMs = 15_000
+  }
+
+  /** 带短 TTL 的全表行缓存（key 区分不同查询） */
+  _cachedRows(key, queryFn) {
+    const hit = this._rowsCache.get(key)
+    if (hit && Date.now() - hit.ts < this._rowsTtlMs) return hit.rows
+    const rows = queryFn()
+    this._rowsCache.set(key, {ts: Date.now(), rows})
+    if (this._rowsCache.size > 10) this._rowsCache.clear()
+    return rows
   }
 
   /** 数据结构版本，便于前端判断 */
@@ -671,7 +684,7 @@ export class SignService extends Service {
     const mysRows = []
     if (bot) {
       try {
-        mysRows.push(...bot.prepare('SELECT ltuid, uids, ck FROM MysUsers').all())
+        mysRows.push(...this._cachedRows('mys', () => bot.prepare('SELECT ltuid, uids, ck FROM MysUsers').all()))
       } catch {
         /* 主库不可读时降级 */
       }
@@ -709,7 +722,7 @@ export class SignService extends Service {
     /* ---- 2. 无绑定 / 悬空绑定用户 ---- */
     if (bot) {
       try {
-        const users = bot.prepare('SELECT id, name, ltuids FROM Users').all()
+        const users = this._cachedRows('users', () => bot.prepare('SELECT id, name, ltuids FROM Users').all())
         for (const u of users) {
           const raw = String(u.ltuids || '').trim()
           const ids = raw
@@ -823,6 +836,31 @@ export class SignService extends Service {
       staleAllFail: result.stale.filter((o) => o.allFail).length,
     }
     return result
+  }
+
+  /**
+   * 实时签到看板（Lotus-Plugin /lotus/checkin 路由）的同源链接。
+   * 令牌由 Lotus 插件生成并持久化在 data/checkin-dashboard-token.txt，
+   * 这里只读文件拼 URL，不落库不写盘。
+   */
+  getRealtimeDashboard() {
+    try {
+      const pluginsRoot = path.dirname(_paths.pluginRoot || path.join(_paths.data, '..', 'plugins'))
+      const tokenFile = path.join(pluginsRoot, 'Lotus-Plugin', 'data', 'checkin-dashboard-token.txt')
+      if (!fs.existsSync(tokenFile)) {
+        return {
+          available: false,
+          reason: '令牌文件不存在（Lotus-Plugin 需已重载到包含看板路由的版本，并发一次 #签到后台 生成令牌）',
+        }
+      }
+      const token = String(fs.readFileSync(tokenFile, 'utf8') || '').trim()
+      if (!token) {
+        return {available: false, reason: '令牌文件为空，请重新生成（删除令牌文件后发 #签到后台）'}
+      }
+      return {available: true, url: `/lotus/checkin?token=${encodeURIComponent(token)}`}
+    } catch (e) {
+      return {available: false, reason: e.message}
+    }
   }
 
 }

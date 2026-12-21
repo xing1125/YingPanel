@@ -1,4 +1,4 @@
-import {autowired, Service} from '#guoba.framework'
+import {autowired, Service} from '#ying.framework'
 
 /**
  * 权限服务（RBAC 判定核心）
@@ -21,6 +21,7 @@ export const OP_CATALOGUE = [
     {op: 'account:delete', name: '删除账号（高危）'},
   ]},
   {group: '数据', items: [
+    {op: 'data:read', name: '查看原始数据（Redis 键/文件内容/工作区）'},
     {op: 'data:write', name: 'Redis / 文件数据写入'},
     {op: 'data:delete', name: '删除 Redis 键 / 清理数据（高危）'},
   ]},
@@ -32,6 +33,7 @@ export const OP_CATALOGUE = [
     {op: 'config:delete', name: '删除配置卡'},
   ]},
   {group: '系统与权限', items: [
+    {op: 'system:read', name: '查看系统信息（文件系统树）'},
     {op: 'system:write', name: '系统操作（重启荧后台、建目录）'},
     {op: 'sys:write', name: '后台用户 / 角色管理'},
     {op: 'audit:read', name: '查看全量审计日志'},
@@ -45,20 +47,19 @@ export const MENU_CATALOGUE = [
   {perm: 'screen', name: '状态大屏'},
   {perm: 'sysinfo', name: '系统信息'},
   {perm: 'files', name: '文件管理'},
-  {perm: 'miao-img', name: '喵喵面板图'},
+  {perm: 'miao-img', name: '喵喵图库'},
+  {perm: 'atlas-img', name: '攻略图库'},
   {perm: 'groups', name: '群数据'},
   {perm: 'users-data', name: '用户数据'},
   {perm: 'rank', name: '群战力榜'},
   {perm: 'cmd-stats', name: '指令统计'},
   {perm: 'scheduler', name: '定时任务'},
-  {perm: 'yingai', name: 'AI 私聊'},
-  {perm: 'ying-mind', name: '荧之心智'},
+  {perm: 'lumi', name: '荧'},
   {perm: 'plugins-data', name: '插件数据'},
   {perm: 'plugin-health', name: '插件健康'},
   {perm: 'alert-center', name: '告警中心'},
   {perm: 'sign', name: '签到中心'},
   {perm: 'nav-mgr', name: '导航管理'},
-  {perm: 'chat-diag', name: '聊天诊断'},
   {perm: 'console', name: '控制台'},
   {perm: 'db-health', name: '数据健康'},
   {perm: 'data', name: '数据管理'},
@@ -69,6 +70,7 @@ export const MENU_CATALOGUE = [
   {perm: 'audit', name: '审计日志'},
   {perm: 'logs', name: '运行日志'},
   {perm: 'about', name: '关于'},
+  {perm: 'board-mgr', name: '板块管理'},
 ]
 
 /** 路径前缀 → 操作域 */
@@ -88,6 +90,20 @@ const SCOPE_RULES = [
   {re: /^\/api\/user/, scope: 'system'},
 ]
 
+/**
+ * 敏感只读路由：这些 GET 返回原始令牌/密钥/文件/全量审计，不能因为"登录"就放行。
+ * `read` 仍保留给普通 GET（登录即可），避免把整站改到不可用；这里只把真正裸奔的接口提级。
+ * 命中后返回 `<scope>:read`，由角色 ops 判定（audit:read / data:read / system:read）。
+ */
+const READ_RULES = [
+  {re: /^\/api\/admin\/audit(?:\/|$)/, op: 'audit:read'},
+  {re: /^\/api\/admin\/logs(?:\/|$)/, op: 'audit:read'},
+  {re: /^\/api\/admin\/data\/(key|file)(?:\/|$)/, op: 'data:read'},
+  {re: /^\/api\/admin\/workspace\/(read|download)(?:\/|$)/, op: 'data:read'},
+  {re: /^\/api\/sys\/fs\/tree(?:\/|$)/, op: 'system:read'},
+  {re: /^\/api\/admin\/cron\/tasks(?:\/|$)/, op: 'system:read'},
+]
+
 /** 免检写路由：登录即可执行（自助改密等） */
 const SELF_WRITE_WHITELIST = [
   /^\/api\/admin\/auth\/password$/,
@@ -103,7 +119,18 @@ const OP_OVERRIDES = [
   {re: /^\/api\/admin\/sign\/(issues\/clean|users\/delete)/, op: 'account:delete'},
   {re: /^\/api\/admin\/groups\/(batch-clear|quit)/, op: 'group:delete'},
   {re: /^\/api\/admin\/data\/(key\/delete|keys\/delete-prefix)/, op: 'data:delete'},
+  {re: /^\/api\/admin\/boards\/delete/, op: 'data:delete'},
   {re: /^\/api\/admin\/logs\/clear/, op: 'log:delete'},
+  // 进程级/命令级操作：重启与执行必须 super/admin 显式授权，不能落到宽松的 data:write
+  {re: /^\/api\/admin\/lumi\/restart$/, op: 'system:write'},
+  {re: /^\/api\/bot\/restart$/, op: 'system:write'},
+  {re: /^\/api\/sys\/restart-guoba$/, op: 'system:write'},
+  {re: /^\/api\/admin\/console\/send$/, op: 'system:write'},
+  {re: /^\/api\/admin\/console\/exec$/, op: 'system:write'},
+  {re: /^\/api\/plugin\/[^/]+\/action$/, op: 'system:write'},
+  {re: /^\/api\/admin\/cron\/(run|save|toggle|delete)$/, op: 'system:write'},
+  // 注意：save/toggle/delete 必须和 run 同级提权——否则 data:write 角色能创建
+  // restart / script 动作的定时任务，定时自动执行，等于绕过 run 的 system:write 门槛。
 ]
 
 const CACHE_TTL = 10 * 1000
@@ -120,10 +147,13 @@ export class PermService extends Service {
 
   /* ----------------------------- 操作码 ----------------------------- */
 
-  /** 解析请求对应的操作码；只读请求返回 'read' */
+  /** 解析请求对应的操作码；普通 GET 返回 'read'，敏感 GET 返回 <scope>:read */
   resolveOp(method, path) {
     const m = String(method || 'GET').toUpperCase()
     if (m === 'GET' || m === 'HEAD' || m === 'OPTIONS') {
+      for (const rule of READ_RULES) {
+        if (rule.re.test(path)) return rule.op
+      }
       return 'read'
     }
     if (SELF_WRITE_WHITELIST.some((re) => re.test(path))) {

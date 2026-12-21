@@ -1,8 +1,8 @@
-import { Service } from '#guoba.framework'
+import { Service } from '#ying.framework'
 import { createSysInfoData } from './SysInfoData.js'
 
 /**
- * 系统信息服务（锅巴 Service 壳）
+ * 系统信息服务（荧 Service 壳）
  * 纯采集逻辑在 SysInfoData.js（不依赖框架，可独立测试）
  */
 export class SysInfoService extends Service {

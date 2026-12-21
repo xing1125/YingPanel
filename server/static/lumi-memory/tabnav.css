@@ -1,0 +1,161 @@
+/* ============================================================
+   记忆域 Tab 导航模块样式（2026-12-02）
+   配合 tabnav.js，两种模式共用一份 --ui-* token 语言。
+   A 平铺：分隔线分三组；B 分组：两级导航。互斥靠 html.tbn-b。
+   ============================================================ */
+
+/* ── A 模式：10 个 tab 一行，两条分隔线 ─────────────────────── */
+.mem .g-seg {
+  gap: 3px;
+  row-gap: 6px;
+  flex-wrap: wrap;
+}
+.mem .g-seg > .g-seg__item:nth-child(4),
+.mem .g-seg > .g-seg__item:nth-child(7) {
+  position: relative;
+  margin-left: 22px;
+}
+.mem .g-seg > .g-seg__item:nth-child(4)::before,
+.mem .g-seg > .g-seg__item:nth-child(7)::before {
+  content: '';
+  position: absolute; left: -12px; top: 50%;
+  transform: translateY(-50%);
+  width: 1px; height: 16px;
+  background: var(--ui-line-strong, var(--ui-line, #d8e0ea));
+}
+
+/* ── 深色适配（2026-12-02）：原生 g-seg 容器是 10% 白叠加，深色下整条发白刺眼 ──
+   2026-12-03：L3 容器改为与 L4 iframe .filter 同款底色，两级 segmented 视觉一致 */
+html[data-theme="dark"] .mem .g-seg { background: #16233C; }
+html[data-theme="dark"] .mem .g-seg > .g-seg__item { box-shadow: none; }
+/* 按钮硬兜底：用户浏览器可能缓存旧版 tokens.css（深色 chip 值缺失）导致按钮白底。
+   这里硬指定深色值，只在 data-theme=dark 下生效，浅色不受影响。值对齐 tokens 深色板。 */
+html[data-theme="dark"] .mem .g-seg > .g-seg__item {
+  background: transparent;
+  color: #C8D9EE;
+  border-color: rgb(150 180 235 / 14%);
+}
+html[data-theme="dark"] .mem .g-seg > .g-seg__item:hover {
+  background: #1C2C49;
+  color: #E6F2FC;
+}
+/* L3 与 L4 .chip.on 同款：面板底色 + 强调色描边（原 #1E3A5F 实心蓝底已弃用） */
+html[data-theme="dark"] .mem .g-seg > .g-seg__item.is-active {
+  background: var(--panel, #151e2a);
+  color: var(--accent-ink, #9EC5F0);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent, var(--g-info, #5b93f5)) 26%, transparent), 0 2px 6px -2px rgba(0,0,0,.4);
+}
+/* 切换控件同款兜底 */
+html[data-theme="dark"] .tbn-switch { background: #16233C; border-color: rgb(150 180 235 / 14%); }
+html[data-theme="dark"] .tbn-switch__btn { color: #8FA8C9; }
+html[data-theme="dark"] .tbn-switch__btn:hover { color: #E6F2FC; }
+/* B 模式两级导航兜底 */
+html[data-theme="dark"] .tbn-groups { background: #16233C; border-color: rgb(150 180 235 / 14%); }
+html[data-theme="dark"] .tbn-group { color: #8FA8C9; }
+html[data-theme="dark"] .tbn-tab { background: transparent; border-color: rgb(150 180 235 / 14%); color: #8FA8C9; }
+
+/* ── B 模式：隐藏原按钮，显示两级导航 ───────────────────────── */
+html.tbn-b .mem .g-seg { display: none !important; }
+
+.tbn-nav { display: flex; flex-direction: column; gap: 8px; margin: 0 0 14px; }
+.tbn-groups {
+  display: inline-flex; align-items: center; gap: 2px; padding: 3px;
+  background: var(--g-chip-bg, rgba(38, 55, 70, .05)); border: 1px solid var(--ui-line);
+  border-radius: var(--ui-r-m, 10px); align-self: flex-start;
+}
+.tbn-group {
+  border: 0; background: transparent; cursor: pointer;
+  padding: 6px 14px; border-radius: 7px;
+  font-size: var(--ui-fs-2, 12px); font-weight: 500;
+  color: var(--ui-dim, #5a6f92);
+  transition: background .15s ease, color .15s ease, box-shadow .15s ease;
+}
+.tbn-group:hover { color: var(--ui-text); background: color-mix(in srgb, var(--ui-accent) 6%, transparent); }
+.tbn-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.tbn-tab {
+  border: 1px solid var(--ui-line); background: transparent; cursor: pointer;
+  padding: 5px 11px; border-radius: 6px;
+  font-size: var(--ui-fs-2, 12px); color: var(--ui-dim, #5a6f92);
+  transition: border-color .15s ease, color .15s ease, background .15s ease, box-shadow .15s ease;
+}
+.tbn-tab:hover { border-color: var(--ui-accent); color: var(--ui-accent); }
+
+/* ── 正式切换控件：嵌在 tab 栏内，不再浮动 ───────────────────── */
+.tbn-switch {
+  display: inline-flex; align-items: center; gap: 2px; padding: 2px 2px 2px 8px;
+  background: var(--g-chip-bg, rgba(38, 55, 70, .05));
+  border: 1px solid var(--ui-line); border-radius: 7px;
+  margin-bottom: 14px;
+}
+.tbn-switch__label {
+  font-size: var(--ui-fs-1, 11px); color: var(--ui-dim, #5a6f92);
+  letter-spacing: .06em; margin-right: 4px;
+}
+.tbn-switch__btn {
+  border: 0; background: transparent; cursor: pointer;
+  padding: 4px 10px; border-radius: 5px;
+  font-size: var(--ui-fs-1, 11px); font-weight: 500;
+  color: var(--ui-dim, #5a6f92);
+  transition: background .15s ease, color .15s ease;
+}
+.tbn-switch__btn:hover { color: var(--ui-text); }
+
+/* ══════════════════════════════════════════════════════════════
+   统一选中语言（2026-12-03）：
+   托盘下沉 + 选中浮起 —— L3 记忆子页 / L4 iframe chip /
+   视图切换（平铺·分组）/ B 模式组选择器 / B 模式组内 tab，全部同一套。
+   浅色：托盘 --g-chip-bg（灰 5%），选中 --g-card-bg 白卡 + 0 2px 6px -2px #00000038 + 深字 500
+   深色：托盘 #16233C，选中 --panel + 强调色 26% 内描边 + 同款外投影 + --accent-ink
+   原来这三处各用一套「强调色淡底」（浅色 #EAF1F8 / 深色 #1E3A5F 实心蓝），
+   与 L3 的白卡/面板底完全两套语言，截图反馈"切换样式没统一"。
+   注意：必须放在文件末尾——前面各处的 .is-on 声明特异度相同，靠源序覆盖。
+   ══════════════════════════════════════════════════════════════ */
+.tbn-switch__btn.is-on,
+.tbn-group.is-on,
+.tbn-tab.is-on {
+  background: var(--g-card-bg, #fff);
+  color: var(--g-text, #1b2430);
+  font-weight: 500;
+  border-color: transparent;
+  box-shadow: 0 2px 6px -2px #00000038;
+}
+html[data-theme="dark"] .tbn-switch__btn.is-on,
+html[data-theme="dark"] .tbn-group.is-on,
+html[data-theme="dark"] .tbn-tab.is-on {
+  background: var(--panel, #151e2a);
+  color: var(--accent-ink, #9EC5F0);
+  border-color: transparent;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent, var(--g-info, #5b93f5)) 26%, transparent),
+              0 2px 6px -2px rgba(0, 0, 0, .4);
+}
+
+/* ── 「她的决定」自定义页：CSS 类控制显隐（2026-12-03）──
+   inline display 会被 Vue 轮询重渲染冲掉，CSS 规则不会。
+   原生内容块 + 7 个子页 iframe 全隐藏，tab 栏 / 切换控件 / B 导航保留（回去的路）。
+   原来只藏 .mt-root/.dr，子页 iframe 仍可见 → 与自定义页两层叠加（2026-12-03 修）。 */
+html.tbn-agency-on .mt-root,
+html.tbn-agency-on .dr,
+html.tbn-agency-on .mem > iframe { display: none !important; }
+/* 只显示当前选中的自定义页：原来一条 !important 把所有 .tbn-agency 都设成 block，
+   切「她的决定 → 她的一天」时两个 iframe 同时显示、旧的盖在上面，看起来像没反应（2026-12-03 修） */
+html.tbn-agency-on .mem > .tbn-agency { display: none !important; }
+html.tbn-agency-on .mem > .tbn-agency.is-on { display: block !important; }
+
+/* ── 自定义页激活时，原生 tab 的选中态必须让位（2026-12-03）──
+   Vue 的 is-active 一直挂在「体检」上，它的面板被 tbn-agency-on 藏起来了，
+   视觉上却还亮着 → 和「她的决定」同时高亮，看起来像两个都被选中。
+   tabnav.js 明确不动 is-active（会扰乱 B 模式 activeIdx 推断），
+   所以这里只用 CSS 把它的高亮压回普通态，点击照常能回去。 */
+html.tbn-agency-on .mem .g-seg > .g-seg__item.is-active:not(.tbn-custom-btn) {
+  background: transparent;
+  box-shadow: none;
+  color: var(--g-text-sub, #4b5563);
+  font-weight: 400;
+}
+html[data-theme="dark"].tbn-agency-on .mem .g-seg > .g-seg__item.is-active:not(.tbn-custom-btn) {
+  color: #C8D9EE;
+}
+/* 压平后仍保留 hover 反馈，告诉用户这里还能点回去 */
+html.tbn-agency-on .mem .g-seg > .g-seg__item.is-active:not(.tbn-custom-btn):hover {
+  background: color-mix(in srgb, var(--g-text, #1b2430) 7%, transparent);
+}

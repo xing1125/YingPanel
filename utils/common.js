@@ -4,8 +4,8 @@ import path from 'path'
 import moment from 'moment'
 import lodash from 'lodash'
 import fetch from 'node-fetch'
-import {cfg, Constant} from "#guoba.platform"
-import {isV3, isV4, isTRSS} from '#guoba.adapter'
+import {cfg, Constant} from "#ying.platform"
+import {isV3, isV4, isTRSS} from '#ying.adapter'
 
 /**
  * 随机生成指定长度的字符串
@@ -204,14 +204,14 @@ export function getLocalIps(port) {
     let err = e?.stack || e?.message || e
     err = err ? err.toString() : ''
     if (/Unknown system error 13/i.test(err)) {
-      logger.warn('[Guoba] 由于系统限制，无法获取到IP地址，仅显示本地回环地址。该问题目前暂无方案解决，但不影响Guoba使用，您可手动配置自定义地址。')
+      logger.warn('[荧] 由于系统限制，无法获取到IP地址，仅显示本地回环地址。该问题目前暂无方案解决，但不影响荧使用，您可手动配置自定义地址。')
       ips.push(`localhost${port}`)
     } else {
       logger.error(`错误：${logger.red(e)}`)
     }
   }
   if (ips.length === 0) {
-    logger.warn('[Guoba] 无法获取到IP地址，仅显示本地回环地址，详情请查看以上报错。')
+    logger.warn('[荧] 无法获取到IP地址，仅显示本地回环地址，详情请查看以上报错。')
     ips.push(`localhost${port}`)
   }
   return ips

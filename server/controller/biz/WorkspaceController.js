@@ -1,6 +1,6 @@
 import fs from 'node:fs'
-import {autowired, Result} from '#guoba.framework'
-import {ApiController} from '#guoba.platform'
+import {autowired, Result} from '#ying.framework'
+import {ApiController} from '#ying.platform'
 
 /**
  * 工作区文件管理接口（/api/admin/workspace）
@@ -26,8 +26,8 @@ export default class WorkspaceController extends ApiController {
 
   workspaceService = autowired('workspaceService')
 
-  constructor(guobaApp) {
-    super('/admin/workspace', guobaApp)
+  constructor(yingApp) {
+    super('/admin/workspace', yingApp)
     this._hits = new Map()
   }
 

@@ -1,9 +1,9 @@
 import YAML from 'yaml'
 import fetch from 'node-fetch'
 import {exec} from 'child_process'
-import {cfg, _paths, _version, Constant} from '#guoba.platform'
-import {sendToMaster} from '#guoba.utils'
-import {compareVersions} from '#guoba.libs'
+import {cfg, _paths, _version, Constant} from '#ying.platform'
+import {sendToMaster} from '#ying.utils'
+import {compareVersions} from '#ying.libs'
 
 const _STATUS = {
   FAIL: 'FAIL',
@@ -19,7 +19,7 @@ let isChecked = false
 /**
  * 荧后台更新
  */
-export class GuobaUpdate extends plugin {
+export class YingUpdate extends plugin {
   constructor(e) {
     super({
       name: '荧后台更新',
@@ -28,12 +28,12 @@ export class GuobaUpdate extends plugin {
       priority: 100,
       rule: [
         {
-          // 「锅巴」旧名保留兼容
-          reg: '^#?(荧后台|锅巴)版本$',
+          // 「荧」旧名保留兼容
+          reg: '^#?(荧后台|荧)版本$',
           fnc: 'getVersion',
         },
         {
-          reg: '^#?(荧后台|锅巴)(强制)?(更新|升级|update)$',
+          reg: '^#?(荧后台|荧)(强制)?(更新|升级|update)$',
           fnc: 'doUpdate',
           permission: 'master',
         },
@@ -44,7 +44,7 @@ export class GuobaUpdate extends plugin {
     this.task = {
       // 每天的凌晨4点执行
       cron: '0 0 4 * * ?',
-      name: '锅巴自动更新任务',
+      name: '荧自动更新任务',
       fnc: this.doUpdateTask.bind(this),
     }
     */
@@ -58,7 +58,7 @@ export class GuobaUpdate extends plugin {
   }
 
   async getVersion() {
-    return this.reply(`[Guoba] 当前版本：${_version}`)
+    return this.reply(`[荧] 当前版本：${_version}`)
   }
 
   async doUpdate() {
@@ -67,24 +67,24 @@ export class GuobaUpdate extends plugin {
     /*  TODO 暂时禁用检查更新功能
     let response
     if (!isForce) {
-      this.reply(`[Guoba] 正在检查更新，请稍候……`)
+      this.reply(`[荧] 正在检查更新，请稍候……`)
       response = await this.doAutoUpdate()
     } else {
-      this.reply(`[Guoba] 正在检查强制更新，请稍候……`)
+      this.reply(`[荧] 正在检查强制更新，请稍候……`)
       response = await this.doGitPull(true)
     }
     */
     let {status, message} = response
     if (status === _STATUS.NO_UPDATE || status === _STATUS.GIT_NO_UPDATE) {
-      return this.reply(`[Guoba] 已经是最新版本啦`)
+      return this.reply(`[荧] 已经是最新版本啦`)
     } else if (status === _STATUS.SUCCESS) {
-      return this.reply(`[Guoba] ${message}`)
+      return this.reply(`[荧] ${message}`)
     } else {
       if (message) {
-        return this.reply(`[Guoba] 更新失败！\n${message}`)
+        return this.reply(`[荧] 更新失败！\n${message}`)
       }
-      logger.error(`[Guoba] 更新失败：`, {status, message})
-      return this.reply(`[Guoba] 更新失败…… 请查看日志获取更多信息`)
+      logger.error(`[荧] 更新失败：`, {status, message})
+      return this.reply(`[荧] 更新失败…… 请查看日志获取更多信息`)
     }
   }
 
@@ -97,22 +97,22 @@ export class GuobaUpdate extends plugin {
     if (!this.allowCheckUpdate) {
       return
     }
-    logger.mark(`[Guoba] 开始执行自动更新任务……`)
+    logger.mark(`[荧] 开始执行自动更新任务……`)
     const {status, remote, message} = await this.doAutoUpdate(true)
     if (status === _STATUS.CANCEL) {
-      logger.mark(`[Guoba] 自动更新任务执行完毕，没有发现新版本`)
+      logger.mark(`[荧] 自动更新任务执行完毕，没有发现新版本`)
     } else if (status === _STATUS.NO_UPDATE) {
-      logger.mark(`[Guoba] 自动更新任务执行完毕，没有发现新版本`)
+      logger.mark(`[荧] 自动更新任务执行完毕，没有发现新版本`)
     } else if (status === _STATUS.SUCCESS) {
-      let msg = `[Guoba] 自动${message}`
+      let msg = `[荧] 自动${message}`
       if (remote.needRestart) {
-        logger.mark(`[Guoba] 自动更新任务执行完毕，需要重启才能生效`)
+        logger.mark(`[荧] 自动更新任务执行完毕，需要重启才能生效`)
       } else {
-        logger.mark(`[Guoba] 自动更新任务执行完毕，无需重启即可生效`)
+        logger.mark(`[荧] 自动更新任务执行完毕，无需重启即可生效`)
       }
       return sendToMaster(msg)
     } else {
-      logger.mark(`[Guoba] 自动更新任务执行完毕，更新失败:`, {status, message})
+      logger.mark(`[荧] 自动更新任务执行完毕，更新失败:`, {status, message})
     }
   }
 
@@ -139,12 +139,17 @@ export class GuobaUpdate extends plugin {
     // 更新成功
     if (status === _STATUS.SUCCESS) {
       // needRestart 的意思是需要重启云崽
-      // false即不需要重启云崽，可直接重载锅巴服务
-      // true即需要重启云崽，此时重载锅巴服务可能会出错，故不重载锅巴服务
-      if (!remote.needRestart) {
-        Guoba && Guoba.reload && Guoba.reload()
+      // false即不需要重启云崽，可直接重载荧服务
+      // true即需要重启云崽，此时重载荧服务可能会出错，故不重载荧服务
+      let sharedSkip = false
+      if (!remote.needRestart && Ying && Ying.reload) {
+        const r = await Ying.reload()
+        // 共享端口模式下 reload 被拦截（热重载会关掉 Bot 主 server），提示需完整重启
+        sharedSkip = !!(r && r.shared)
       }
-      const restartMsg = '本次更新' + (remote.needRestart ? '需要重启才能生效' : '无需重启即可生效')
+      const restartMsg = (remote.needRestart || sharedSkip)
+        ? '本次更新需要重启 Bot 才能生效'
+        : '本次更新无需重启即可生效'
       const message = `更新成功，当前版本：${remote.version}\n${restartMsg}，更新日志：\n`
         + remote.updateLogs.map((log, index) => `${index + 1}. ${log}`).join('\n')
       return {status: _STATUS.SUCCESS, remote, message}
@@ -203,14 +208,14 @@ export class GuobaUpdate extends plugin {
     let url = 'https://gitee.com/guoba-yunzai/resources/raw/master/yaml/version.yaml'
     let response = await fetch(url)
     if (response.status !== 200) {
-      logger.warn(`[Guoba] 获取最新版本信息失败，status: ${response.status}`)
+      logger.warn(`[荧] 获取最新版本信息失败，status: ${response.status}`)
       return null
     }
     let rawText = await response.text()
     try {
       return YAML.parse(rawText)
     } catch (e) {
-      logger.error(`[Guoba] 解析最新版本信息失败`)
+      logger.error(`[荧] 解析最新版本信息失败`)
       console.error(e)
       return null
     }

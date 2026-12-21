@@ -1,13 +1,13 @@
 import fs from 'fs'
 import path from 'path'
 import lodash from 'lodash'
-import {YamlReader} from '#guoba.framework'
-import {_paths} from '#guoba.platform'
-import {isTRSS} from '#guoba.adapter'
-import {randomString} from '#guoba.utils'
+import {YamlReader} from '#ying.framework'
+import {_paths} from '#ying.platform'
+import {isTRSS} from '#ying.adapter'
+import {randomString} from '#ying.utils'
 
 /** 配置文件 */
-class GuobaConfig {
+class YingConfig {
   constructor(options) {
     this.trssCfg = options.trssCfg
     /** 默认配置 */
@@ -38,7 +38,7 @@ class GuobaConfig {
       this.defSet.reader = new YamlReader(this.defSet.path, false)
       this.config.reader = new YamlReader(this.config.path, true)
     } catch (error) {
-      logger.error(`[Guoba] 配置文件格式错误! `, error)
+      logger.error(`[荧] 配置文件格式错误! `, error)
       throw error
     }
     if (isInit) {
@@ -47,7 +47,7 @@ class GuobaConfig {
     }
     this.config.reader.watcher.on('change', () => {
       if (!this.config.reader.isSave) {
-        logger.mark(`[Guoba] 配置文件重载成功~`)
+        logger.mark(`[荧] 配置文件重载成功~`)
       }
     })
   }
@@ -124,7 +124,7 @@ class GuobaConfig {
       // 随机生成32位 secret
       secret = randomString(32)
       this.set('jwt.secret', secret)
-      logger.warn(`[Guoba] 检测到 jwt.secret 配置损坏，已重新生成！请勿随意更改或泄漏此配置！`)
+      logger.warn(`[荧] 检测到 jwt.secret 配置损坏，已重新生成！请勿随意更改或泄漏此配置！`)
     }
     return secret
   }
@@ -138,4 +138,4 @@ if (isTRSS) {
 }
 
 /** Guoba配置 */
-export default new GuobaConfig(options)
+export default new YingConfig(options)

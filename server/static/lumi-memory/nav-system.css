@@ -1,0 +1,171 @@
+/* ============================================================
+   LUMI 导航系统 · 统一视觉语言与切换反馈（2026-12-03）
+   目标：让 L1 顶栏 / L2 面板 / L3 记忆子页 / L4 iframe chip
+   四套控件共享同一套 token、同一套激活反馈、同一套动效节奏。
+   纯外挂 CSS，不碰 bundle；只做视觉，不改布局结构。
+   ============================================================ */
+
+:root {
+  /* 导航 token —— 与 theme.css 的 --accent/--panel 体系保持同源 */
+  --nav-h: 32px;
+  --nav-radius: 8px;
+  --nav-fs: 12px;
+  --nav-pad: 6px 12px;
+  --nav-gap: 3px;
+  --nav-ink: var(--accent, var(--g-info, #2f6feb));
+  --nav-ink-soft: var(--accent-soft, var(--g-chip-bg, #eaf1ff));
+  --nav-ease: cubic-bezier(.22, .68, .32, 1);
+  --nav-dur: .18s;
+  --nav-fade-dur: .22s;
+}
+
+/* ---------- 1. 统一分段控件尺寸（L2 / L3 / 设置分段） ---------- */
+:root:root .g-seg {
+  position: relative;
+  gap: var(--nav-gap);
+  min-height: calc(var(--nav-h) + 4px);
+  align-items: center;
+}
+:root:root .g-seg__item {
+  position: relative;
+  z-index: 1;
+  min-height: var(--nav-h);
+  padding: var(--nav-pad);
+  font-size: var(--nav-fs);
+  border-radius: var(--nav-radius);
+  transition: color var(--nav-dur) var(--nav-ease),
+              background var(--nav-dur) var(--nav-ease),
+              box-shadow var(--nav-dur) var(--nav-ease),
+              transform var(--nav-dur) var(--nav-ease);
+}
+:root:root .g-seg__item:hover:not(.is-active) { transform: translateY(-1px); }
+:root:root .g-seg__item:active { transform: translateY(0) scale(.97); }
+:root:root .g-seg__item.is-active { font-weight: 500; }
+
+/* 自定义页按钮（她的决定 / 她的一天）激活态：**逐值对齐** Guoba 原生 is-active。
+   A 模式下它们挂在 g-seg 末尾，但不在 Vue 的 active 链里，只能手写。
+   2026-12-03 修正：原来浅色用 --nav-ink-soft 浅蓝底 + 蓝字，与原生「白卡底 +
+   深字 + 外投影」两套语言，截图反馈"为啥不统一"；且深色那条被浅色规则
+   以 (0,5,0) > (0,4,1) 压掉，深色实际也在跑浅色样式。现在两条都带 :root:root，
+   深色额外加 html[data-theme] 提权，值直接照抄原生 active。 */
+:root:root .g-seg__item.tbn-custom-btn.is-on {
+  background: var(--g-card-bg, #fff);
+  color: var(--g-text, #1b2430);
+  font-weight: 500;
+  box-shadow: 0 2px 6px -2px #00000038;
+}
+html[data-theme="dark"]:root:root .g-seg__item.tbn-custom-btn.is-on {
+  background: var(--panel, #151e2a);
+  color: var(--accent-ink, #9EC5F0);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent, var(--g-info, #5b93f5)) 26%, transparent),
+              0 2px 6px -2px rgba(0, 0, 0, .4);
+}
+
+/* 滑动指示条 —— 纯 ::after 伪元素 + CSS 变量，JS 只写变量不动 DOM。
+   2026-12-03：原来 appendChild 真实 span 到 Vue 的 tablist，破坏 VNode 对应
+   导致路由切换白屏；伪元素不占 DOM 树，Vue 完全无感。 */
+.g-seg::after {
+  content: '';
+  position: absolute;
+  left: 2px;
+  bottom: 2px;
+  width: var(--nav-ink-w, 0);
+  height: var(--nav-h);
+  border-radius: var(--nav-radius);
+  background: var(--nav-ink-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nav-ink) 22%, transparent);
+  pointer-events: none;
+  z-index: 0;
+  opacity: var(--nav-ink-op, 0);
+  transform: translateX(var(--nav-ink-x, 0));
+  transition: transform var(--nav-dur) var(--nav-ease),
+              width var(--nav-dur) var(--nav-ease),
+              opacity var(--nav-dur) var(--nav-ease);
+}
+.g-seg.nav-ink-noanim::after { transition: none; }
+
+/* ---------- 1b. L2 主导航：标准下划线 tab（MD3 primary / Ant Normal Tabs） ----------
+   L2 是页面级主导航，不是次级筛选，用下划线而非胶囊。
+   胶囊只留给 L3 记忆子页（次级分区）与 L4 chip（筛选）。 */
+:root:root .g-seg.nav-underline {
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--g-divider, var(--line, #e3e9f0));
+  border-radius: 0;
+  gap: 18px;
+  padding: 0 0 1px;
+}
+:root:root .g-seg.nav-underline > .g-seg__item {
+  min-height: var(--nav-h);
+  padding: 4px 2px;
+  border-radius: 0;
+  color: var(--g-text-sub, var(--sub, #66788b));
+}
+:root:root .g-seg.nav-underline > .g-seg__item.is-active {
+  background: transparent;
+  box-shadow: none;
+  color: var(--nav-ink);
+  font-weight: 500;
+}
+.g-seg.nav-underline::after {
+  bottom: -1px;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: var(--nav-ink);
+  box-shadow: none;
+}
+
+/* ---------- 2. B 分组导航（外挂）与分段控件对齐 ---------- */
+.tbn-group, .tbn-tab {
+  min-height: var(--nav-h);
+  padding: var(--nav-pad);
+  font-size: var(--nav-fs);
+  border-radius: var(--nav-radius);
+  transition: color var(--nav-dur) var(--nav-ease),
+              background var(--nav-dur) var(--nav-ease),
+              border-color var(--nav-dur) var(--nav-ease),
+              transform var(--nav-dur) var(--nav-ease);
+}
+.tbn-group:active, .tbn-tab:active { transform: scale(.97); }
+.tbn-switch__btn { transition: color var(--nav-dur) var(--nav-ease), background var(--nav-dur) var(--nav-ease); }
+
+/* ---------- 3. L4 iframe chip：统一为 L3 同款 segmented 胶囊 ----------
+   具体规则写在 theme.css 的 .filter/.chip 定义处（iframe 只引 theme.css，
+   且 @import 在前会被后续规则覆盖，所以统一规则必须在 theme.css 本体里）。 */
+
+/* ---------- 4. L1 顶栏多标签（限定作用域，避免影响业务页 ant-tabs） ---------- */
+.guoba-layout-tabs .ant-tabs-tab {
+  transition: color var(--nav-dur) var(--nav-ease), background var(--nav-dur) var(--nav-ease);
+}
+.guoba-layout-tabs .ant-tabs-tab:active { transform: scale(.98); }
+
+/* ---------- 5. 内容切换淡入：display:none → block 会重启 animation ---------- */
+@keyframes navFadeUp {
+  from { opacity: 0; transform: translateY(5px); }
+  to   { opacity: 1; transform: none; }
+}
+.nav-fade { animation: navFadeUp var(--nav-fade-dur) var(--nav-ease) both; }
+
+/* ---------- 7. iframe 骨架屏：切换/重载时给出加载反馈 ---------- */
+iframe.nav-loading {
+  background: var(--panel-2, var(--g-surface-2, #f7f9fc));
+  opacity: .55;
+  transition: opacity var(--nav-dur) var(--nav-ease);
+}
+iframe.nav-ready { opacity: 1; }
+
+/* ---------- 8. 无障碍：清晰的键盘焦点环 ---------- */
+:root:root .g-seg__item:focus-visible,
+.tbn-group:focus-visible, .tbn-tab:focus-visible,
+.tbn-switch__btn:focus-visible, .chip:focus-visible {
+  outline: 2px solid var(--nav-ink);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .g-seg__item, .tbn-group, .tbn-tab, .tbn-switch__btn,
+  .chip, .g-seg > .nav-ink, iframe.nav-loading {
+    transition: none !important;
+  }
+  .nav-fade { animation: none !important; }
+}

@@ -1,5 +1,5 @@
-import {autowired, Result} from '#guoba.framework'
-import {ApiController} from '#guoba.platform'
+import {autowired, Result} from '#ying.framework'
+import {ApiController} from '#ying.platform'
 
 /**
  * 统一告警中心接口
@@ -10,8 +10,8 @@ export default class AlertCenterController extends ApiController {
 
   alertCenterService = autowired('alertCenterService')
 
-  constructor(guobaApp) {
-    super('/admin/alert-center', guobaApp)
+  constructor(yingApp) {
+    super('/admin/alert-center', yingApp)
   }
 
   registerRouters() {

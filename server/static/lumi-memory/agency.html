@@ -1,0 +1,251 @@
+<!doctype html>
+<!--
+  她的决定 · 决策中枢可视化（2026-12-03，P1 观察期）
+  数据源：/guoba/api/admin/lumi/agency（decision.jsonl）
+  决策每小时 12/52 分 tick 一次；P1 只记录不执行（executed 恒为 false）。
+  沉默是她的合法选项之一——silenceRate 是观察期最有意思的数字。
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>她的决定 · 荧</title>
+<link rel="stylesheet" href="/guoba/lumi-memory/theme.css">
+<style>
+  /* 本页特有：决策卡的时间线感（颜色全走 token） */
+  .score-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+  .score-badge { font: 600 10.5px/1.6 var(--mono); padding: 0 7px; border-radius: 5px; background: var(--panel-2); color: var(--sub); border: 1px solid var(--line); }
+  .score-badge.ok { color: var(--ok); background: var(--ok-soft); border-color: color-mix(in srgb, var(--ok) 30%, transparent); }
+  .score-badge.bad { color: var(--bad); background: var(--bad-soft); border-color: color-mix(in srgb, var(--bad) 30%, transparent); }
+  .score-why { font-size: 11.5px; color: var(--mute); }
+  .tl-row { display: flex; flex-direction: column; gap: 6px; }
+  .tl-row .when { font: 600 11.5px/1.4 var(--mono); color: var(--sub); }
+  .act-chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    font: 600 12px/1.4 var(--mono); letter-spacing: .02em;
+  }
+  .act-chip::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+  .act-chip.is-silence::before { background: var(--mute); }
+  .act-chip.is-err::before { background: var(--bad); }
+  .why { font-size: 14px; line-height: 1.7; color: var(--ink); }
+  .why::before { content: '「'; color: var(--accent-ink); font-weight: 650; }
+  .why::after { content: '」'; color: var(--accent-ink); font-weight: 650; }
+  .cands { display: flex; flex-wrap: wrap; gap: 6px; }
+  .cands .chip { font-size: 11px; }
+  .dry-tag { font: 600 10.5px/1 var(--mono); letter-spacing: .08em; color: var(--warn); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <div class="kicker">AGENCY · 她的决定</div>
+      <h1>此刻摆在她面前的选项，她自己选</h1>
+      <div class="sub" id="sub">读取中…</div>
+    </div>
+    <div class="head-actions"><button class="btn" onclick="load()">刷新</button></div>
+  </div>
+
+  <div class="stats" id="stats"></div>
+
+  <!-- 她的选择分布：观察期画像的核心 -->
+  <div class="card" id="dist" style="margin-bottom: var(--gap); padding: 14px 18px; display: none;">
+    <div class="nm" style="margin-bottom: 10px;">她都选了什么 · 行动分布</div>
+    <div id="distBody" style="display: flex; flex-direction: column; gap: 9px;"></div>
+  </div>
+
+  <div class="note">
+    观察期（P1）：每小时的 12 分和 52 分，她会看一眼此刻所有「想做但还没做」的事，
+    自己选一件——或者选什么都不做。<b>现在只记录，不执行</b>：先看她怎么做决定，再决定放行哪些。
+    沉默不是失败，是她真的不想动。
+  </div>
+
+  <div class="toolbar">
+    <div class="search"><input id="q" type="search" placeholder="搜索决定或理由…" oninput="render()"></div>
+    <div class="filter" id="filter"></div>
+    <span class="result-count" id="count"></span>
+  </div>
+
+  <div class="grid" id="grid"><div class="empty"><div class="big">读取中…</div></div></div>
+</div>
+<script>
+const $ = (id) => document.getElementById(id)
+const TOKEN_KEY = 'LUMI__TOKEN__PLAIN'
+let ROWS = []
+let FILTER = 'all'
+let D = {}
+
+function el (tag, cls, text) {
+  const n = document.createElement(tag)
+  if (cls) n.className = cls
+  if (text != null) n.textContent = text
+  return n
+}
+function stat (v, l, cls, pct) {
+  const s = el('div', 'stat' + (cls ? ' ' + cls : ''))
+  s.append(el('div', 'v', String(v)), el('div', 'l', l))
+  if (pct != null) { const bar = el('div', 'bar'); const i = el('i'); i.style.width = Math.max(0, Math.min(100, pct)) + '%'; bar.append(i); s.append(bar) }
+  return s
+}
+/** 环形进度 stat（theme.css 可复用组件）：pct 0-100 */
+function ringStat (pct, l, cls) {
+  const s = el('div', 'stat' + (cls ? ' ' + cls : ''))
+  const ring = el('div', 'ring')
+  ring.style.setProperty('--pct', String(Math.max(0, Math.min(100, pct))))
+  const b = el('b'); b.append(el('span', '', String(pct)), el('i', '', '%'))
+  ring.append(b)
+  s.append(ring, el('div', 'l', l))
+  return s
+}
+function whenOf (at) {
+  const d = new Date(Number(at) || 0)
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+const ACT_NAME = {
+  talk: '找人说一句',
+  'share-video': '分享视频',
+  'ask-wish': '把心事拿出来问',
+  reading: '翻几页书',
+  silence: '什么都不做',
+}
+
+async function load () {
+  const grid = $('grid')
+  grid.innerHTML = '<div class="empty"><div class="big">读取中…</div></div>'
+  try {
+    const token = localStorage.getItem(TOKEN_KEY) || ''
+    const res = await fetch('/guoba/api/admin/lumi/agency', {
+      credentials: 'same-origin', cache: 'no-store',
+      headers: token ? { 'guoba-access-token': token } : {}
+    })
+    const json = await res.json().catch(() => ({}))
+    if (!res.ok || json.ok !== true) throw new Error(json.error || json.message || `HTTP ${res.status}`)
+    D = json.result || json.data || {}
+    ROWS = Array.isArray(D.items) ? D.items : []
+    renderAll()
+  } catch (e) {
+    grid.innerHTML = ''
+    const x = el('div', 'empty err')
+    x.append(el('div', 'big', '读取失败'), el('div', 'small', e.message || String(e)))
+    grid.append(x)
+  }
+}
+
+function renderAll () {
+  $('sub').textContent = D.total
+    ? `观察期 · 共 ${D.total} 次决策 · ${D.silenceCount} 次选择沉默${D.recon ? ' · 对账 ' + (D.recon.agreeRate == null ? '—' : D.recon.agreeRate + '%') : ''}`
+    : '观察期 · 她还没做过决定'
+  const stats = $('stats'); stats.innerHTML = ''
+  const sr = D.silenceRate ?? 0
+  stats.append(stat(D.okCount, '有效决策', 'accent'))
+  stats.append(stat(D.silenceCount, '选了沉默', ''))
+  stats.append(ringStat(sr, '沉默率 · 她选择不动', 'ok'))
+  stats.append(stat(D.total - D.okCount, '决策失败/跳过', 'warn'))
+  // P1.5：事后评分（每天 10:05 给过去 24h 的决策打分）
+  stats.append(stat(D.avgScore == null ? '—' : D.avgScore, '平均评分 / 10', D.avgScore >= 7 ? 'ok' : D.avgScore != null && D.avgScore < 5 ? 'warn' : ''))
+  // P1.5 对账：她「选了什么」与「实际做了什么」是否重合
+  if (D.recon) {
+    const rc = D.recon
+    stats.append(stat(rc.agreeRate == null ? '—' : rc.agreeRate + '%', '对账一致率 · 说她做的', rc.agreeRate == null ? '' : rc.agreeRate >= 70 ? 'ok' : rc.agreeRate < 40 ? 'warn' : ''))
+  }
+  renderDist()
+
+  const f = $('filter'); f.innerHTML = ''
+  const mk = (key, label) => {
+    const c = el('button', 'chip' + (FILTER === key ? ' on' : ''), label)
+    c.onclick = () => { FILTER = key; renderAll() }
+    f.append(c)
+  }
+  const acts = [...new Set(ROWS.filter((r) => r.ok).map((r) => r.action))]
+  mk('all', `全部 ${ROWS.length}`)
+  for (const a of acts) mk(a, `${ACT_NAME[a] || a} ${(D.byAction || {})[a] || 0}`)
+  mk('err', `失败 ${ROWS.filter((r) => !r.ok).length}`)
+  render()
+}
+
+/** 她的选择分布：byAction 各类占比条（theme.css .bar 组件） */
+function renderDist () {
+  const box = $('dist'); const body = $('distBody')
+  const by = D.byAction || {}
+  const keys = Object.keys(by)
+  if (!keys.length) { box.style.display = 'none'; return }
+  box.style.display = ''
+  const max = Math.max.apply(null, keys.map((k) => by[k])) || 1
+  body.innerHTML = ''
+  keys.sort((a, b) => by[b] - by[a]).forEach((k) => {
+    const row = el('div', '')
+    row.style.cssText = 'display:grid;grid-template-columns:130px 1fr 40px;align-items:center;gap:10px'
+    row.append(el('span', 'd', ACT_NAME[k] || k))
+    const bar = el('div', 'bar'); bar.style.height = '6px'
+    const i = el('i'); i.style.width = Math.round(by[k] / max * 100) + '%'
+    bar.append(i); row.append(bar)
+    row.append(el('span', 'mono', String(by[k])))
+    body.append(row)
+  })
+}
+
+function render () {
+  const q = $('q').value.trim().toLowerCase()
+  let rows = ROWS
+  if (FILTER === 'err') rows = rows.filter((r) => !r.ok)
+  else if (FILTER !== 'all') rows = rows.filter((r) => r.action === FILTER)
+  if (q) rows = rows.filter((r) => Object.values(r).join(' ').toLowerCase().includes(q))
+  $('count').textContent = `显示 ${rows.length} / ${ROWS.length}`
+  const grid = $('grid'); grid.innerHTML = ''
+  if (!rows.length) {
+    const e = el('div', 'empty')
+    e.append(el('div', 'big', q || FILTER !== 'all' ? '没有匹配的记录' : '她还没有做过决定'),
+      el('div', 'small', q || FILTER !== 'all'
+        ? '换个条件试试。'
+        : '决策每小时 12 分和 52 分各发生一次（深夜睡眠窗内不决策）；今天的第一次决定出现后，这里就会有内容。'))
+    grid.append(e); return
+  }
+  for (const r of rows) {
+    const card = el('div', 'card tl-row')
+    // 时间 + 行动徽标 + 观察期标记
+    const head = el('div', 'card-meta')
+    head.style.display = 'flex'
+    head.style.alignItems = 'center'
+    head.style.gap = '8px'
+    // 窄卡里时间单独占一行，动作徽标和标签换到第二行——原来全部挤一行会折成乱麻
+    head.style.flexWrap = 'wrap'
+    head.style.rowGap = '6px'
+    const whenEl = el('span', 'when', whenOf(r.at))
+    whenEl.style.width = '100%'
+    head.append(whenEl)
+    if (!r.ok) {
+      head.append(el('span', 'act-chip is-err', '决策失败'))
+      head.append(el('span', 'd', String(r.error || '').slice(0, 40)))
+    } else {
+      const name = ACT_NAME[r.action] || r.action
+      head.append(el('span', 'act-chip' + (r.action === 'silence' ? ' is-silence' : ''), name))
+    }
+    head.append(el('span', 'dry-tag', '观察期 · 未执行'))
+    card.append(head)
+    // 理由（她的第一人称）
+    if (r.reason) card.append(el('div', 'why', r.reason))
+    // P1.5：事后评分（像不像她 / 理由站不站得住）
+    if (r.score) {
+      const sc = el('div', 'score-row')
+      const good = r.score.score >= 7
+      sc.append(el('span', 'score-badge' + (good ? ' ok' : r.score.score < 5 ? ' bad' : ''), '事后 ' + r.score.score + '/10'))
+      if (r.score.why) sc.append(el('span', 'score-why', r.score.why))
+      card.append(sc)
+    }
+    // 当时摆在她面前的选项
+    if (r.candidates && r.candidates.length) {
+      const cands = el('div', 'cands')
+      cands.append(el('span', 'd', '当时选项：'))
+      for (const c of r.candidates) cands.append(el('span', 'chip', ACT_NAME[c] || c))
+      card.append(cands)
+    }
+    grid.append(card)
+  }
+}
+
+load()
+</script>
+<script src="/guoba/lumi-memory/theme-sync.js" defer></script>
+</body>
+</html>
