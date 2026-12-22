@@ -38,7 +38,7 @@ export async function useAllMenus() {
   menus.push(SystemMenus.pluginHealth)
   menus.push(SystemMenus.alertCenter)
   menus.push(SystemMenus.sign)
-  // 兑换中心：与签到中心并列，紧跟其后（data 分组，锅巴侧栏里两个挨着）
+  // 兑换中心：与签到中心并列，紧跟其后（data 分组，荧后台侧栏里两个挨着）
   menus.push(...(await useLotusRedeemMenu()))
   // 原神伤害工作台（Genshin DPS Studio）：同属 data 分组，iframe 指向同源 /lotus/studio
   menus.push(...(await useLotusStudioMenu()))

@@ -2,7 +2,7 @@ import path from 'path'
 import lodash from 'lodash'
 import { _paths, cfg } from '#ying.platform'
 
-// 支持荧后台
+// 支持荧后台（文件名与函数名沿用 supportGuoba 协议，用于兼容 Yunzai 插件生态）
 export function supportGuoba () {
   return {
     // 插件信息，将会显示在前端页面
@@ -10,23 +10,25 @@ export function supportGuoba () {
     // 如果存在的话，那么填不填就无所谓了，填了就以你的信息为准
     pluginInfo: {
       // name 为插件唯一标识，尽量不要与其他插件重复
-      name: 'guoba-plugin',
+      name: 'ying-panel',
       // title 为显示名称
       title: 'YingPanel（荧后台）',
       // 插件描述
-      description: '荧后台 ·  Yunzai-Bot 后台管理面板',
+      description: '荧后台 · Yunzai-Bot 后台管理面板（基于 Guoba-Plugin 二次开发）',
       // 作者可以为字符串也可以为数组，当有多个作者时建议使用数组
       author: [
         '@zolay-poi',
-        '@Guoba-Yunzai'
+        '@Guoba-Yunzai',
+        '@xing1125'
       ],
       // 作者主页地址。若author为数组，则authorLink也需要为数组，且需要与author一一对应
       authorLink: [
         'https://github.com/zolay-poi',
-        'https://github.com/guoba-yunzai'
+        'https://github.com/guoba-yunzai',
+        'https://github.com/xing1125'
       ],
       // 仓库地址
-      link: 'https://github.com/xing1125/guoba-plugin',
+      link: 'https://github.com/xing1125/YingPanel',
       isV3: true,
       isV2: false,
       // 是否显示在左侧菜单，可选值：auto、true、false
@@ -34,7 +36,7 @@ export function supportGuoba () {
       showInMenu: 'auto',
       // 显示图标，此为个性化配置
       // 图标可在 https://icon-sets.iconify.design 这里进行搜索
-      icon: 'mdi:stove',
+      icon: 'mdi:flower',
       // 图标颜色，例：#FF0000 或 rgb(255, 0, 0)
       iconColor: '#d19f56',
       // 如果想要显示成图片，也可以填写图标路径（绝对路径）

@@ -9,8 +9,8 @@ import {_paths} from '#ying.platform'
  * 目标：后台里可视化新增菜单板块 + 在线编辑页面 HTML，全程不碰前端源码、不重新打包。
  *
  * 存储位置（关键）：
- *   <Guoba-Plugin>/data/boards/boards.json     板块注册表（id/title/icon/group/order/enabled）
- *   <Guoba-Plugin>/data/boards/pages/<id>.html 每个板块的页面内容
+ *   <YingPanel>/data/boards/boards.json     板块注册表（id/title/icon/group/order/enabled）
+ *   <YingPanel>/data/boards/pages/<id>.html 每个板块的页面内容
  *
  * 为什么不放 server/static：
  *   guoba-web-fork/deploy-to-guoba.sh 部署时会把整个 static 改名备份再新建，
@@ -55,7 +55,7 @@ export class BoardService extends Service {
 
   constructor(app) {
     super(app)
-    // _paths.pluginRoot = .../plugins/Guoba-Plugin；data 目录在其下（与 admin.db 同级）
+    // _paths.pluginRoot = .../plugins/YingPanel；data 目录在其下（与 admin.db 同级）
     this.dataDir = path.join(_paths.pluginRoot, 'data', 'boards')
     this.pagesDir = path.join(this.dataDir, 'pages')
     // 用户自定义静态资源（3D 模型 / 贴图 / 数据文件 / echarts），持久、不受前端打包影响

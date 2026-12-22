@@ -67,7 +67,7 @@ export class AtlasImgService extends Service {
 
   constructor(app) {
     super(app)
-    // _paths.pluginRoot = .../plugins/Guoba-Plugin → plugins 根（Atlas 与 xiaoyao 同级）
+    // _paths.pluginRoot = .../plugins/YingPanel → plugins 根（Atlas 与 xiaoyao 同级）
     this.pluginsRoot = path.resolve(_paths.pluginRoot, '..')
     this.atlasRoot = path.join(this.pluginsRoot, 'Atlas')
     // 只保留荷花图鉴：青瓷统一版式成品卡（角色 121 / 武器 243 / 圣遗物 65）

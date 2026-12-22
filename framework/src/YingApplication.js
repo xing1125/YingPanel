@@ -39,7 +39,7 @@ import {useComponents} from './loader/loadComponents.js'
  */
 
 /**
- * Guoba Application
+ * YingPanel Application
  * @class YingApplication
  */
 export default class YingApplication {

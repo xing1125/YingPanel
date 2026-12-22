@@ -47,7 +47,7 @@ export class MiaoImgService extends Service {
 
   constructor(app) {
     super(app)
-    // _paths.pluginRoot = .../app/plugins/Guoba-Plugin → 同级 miao-plugin
+    // _paths.pluginRoot = .../app/plugins/YingPanel → 同级 miao-plugin
     this.miaoRes = path.resolve(_paths.pluginRoot, '..', 'miao-plugin', 'resources')
     const R = this.miaoRes
     const local = path.join(R, 'character-img')

@@ -5,7 +5,7 @@ import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 
 const __dirname2 = path.dirname(fileURLToPath(import.meta.url))
-// 项目根：.../plugins/Guoba-Plugin/server/controller/biz -> 上 5 级
+// 项目根：.../plugins/YingPanel/server/controller/biz -> 上 5 级
 const PROJECT_ROOT = path.resolve(__dirname2, '../../../../..')
 const GROUP_YAML = path.join(PROJECT_ROOT, 'config', 'config', 'group.yaml')
 const PLUGINS_DIR = path.join(PROJECT_ROOT, 'plugins')

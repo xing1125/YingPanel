@@ -64,7 +64,7 @@ export const baseConfig = {
     },
     // 2026-12-03：以下 6 项为死配置，已从 schema 移除（代码零读取）：
     //   update_time / restart_time / update_cron / restart_cron / stop_cron / start_cron
-    // Guoba 的 CronService 读 config/application.yaml，不消费这些字段。
+    // YingPanel 的 CronService 读 config/application.yaml，不消费这些字段。
     {
       field: 'cache_group_member',
       label: '缓存群成员列表',

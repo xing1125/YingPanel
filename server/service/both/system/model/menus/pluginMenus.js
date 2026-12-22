@@ -109,7 +109,7 @@ export async function usePluginsMenu() {
   pluginMenus.push(...(await useWavesPluginMenu()))
 
   // 兑换进度已并入「签到中心」页内 tab（/sign → /lotus/checkin 的 tab 切换），
-  // 不再在锅巴侧栏单开菜单。保留 useLotusRedeemMenu 定义但停用，避免下次误挂。
+  // 不再在荧后台侧栏单开菜单。保留 useLotusRedeemMenu 定义但停用，避免下次误挂。
   if (pluginMenus.length > 0) {
     return [
       pluginsStoreMenu,
@@ -192,7 +192,7 @@ async function useWavesPluginMenu() {
   ]
 }
 
-// 前瞻兑换进度（Lotus-Plugin）：/lotus/redeem 与锅巴同端口同源，
+// 前瞻兑换进度（Lotus-Plugin）：/lotus/redeem 与荧后台同端口同源，
 // 直接 iframe 嵌入即可；令牌从 Lotus 持久化文件读，免去每次在 iframe 里手输。
 // component 留空 → 前端按 meta.frameSrc 渲染成整页 iframe（与鸣潮看板同机制）。
 export async function useLotusStudioMenu() {

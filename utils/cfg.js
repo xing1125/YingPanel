@@ -137,5 +137,5 @@ if (isTRSS) {
   options['trssCfg'] = (await import('../../../lib/config/config.js')).default
 }
 
-/** Guoba配置 */
+/** 荧后台配置 */
 export default new YingConfig(options)

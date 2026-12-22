@@ -9,9 +9,9 @@ function initPaths() {
   const data = path.join(_path, 'data')
   // Bot资源目录
   const resources = path.join(_path, 'resources')
-  // Guoba插件根目录
+  // 荧后台插件根目录
   const pluginRoot = path.join(_path, 'plugins', pluginName)
-  // Guoba静态资源路径
+  // 荧后台静态资源路径
   const staticPath = path.join(pluginRoot, 'server/static')
   // 插件资源目录
   const pluginResources = path.join(pluginRoot, 'resources')

@@ -17,7 +17,7 @@ export class YingHelp extends plugin {
           fnc: 'getHelp',
           permission: 'master',
         },
-        // 可通过`#荧后台重启`重载`guoba.support.js`
+        // 可通过`#荧后台重启`重载`guoba.support.js`（兼容协议文件名）
         {
           reg: '^#?(荧后台|荧)重启$',
           fnc: 'restart',
@@ -36,7 +36,7 @@ export class YingHelp extends plugin {
   async getHelp() {
     let msg = [
       '荧后台帮助：\n' +
-      'https://github.com/xing1125/guoba-plugin'
+      'https://github.com/xing1125/YingPanel'
     ]
 
     if(this.e?.platform) {

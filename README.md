@@ -2,9 +2,11 @@
 
 `YingPanel` 是 `Yunzai-Bot` 的后台管理面板，提供配置、插件、数据、审计等一整套图形化运维界面。
 
-> 本项目 fork 自开源项目 [Guoba-Plugin](https://github.com/guoba-yunzai/guoba-plugin)，
-> 在此基础上做了深度定制：品牌与图标重制、控制台重新设计、全站设计系统统一、移动端适配、数据库健康与备份面板等。
-> 插件目录名、路由前缀与包名仍沿用 `guoba`，属于技术标识，不影响使用。
+> 本项目基于开源项目 [Guoba-Plugin](https://github.com/guoba-yunzai/guoba-plugin) 二次开发，
+> 并进行了深度重构与重制：品牌（荧 · LUMI / YingPanel）与图标重制、控制台重新设计、全站设计系统统一、移动端适配、
+> 荧之心智、授权体系、数据库健康与备份面板等。
+> 为兼容已有部署与插件生态，`/guoba` 路由前缀、`Yz:Guoba:` Redis 前缀、`guoba-access-token` 请求头、
+> `guoba.support.js` / `supportGuoba()` 跨插件协议、旧 `#锅巴` 指令别名等技术标识有意保留，不代表本项目仍是原版 Guoba 插件。
 
 > 管理面板仅支持 V3 / V4 版本的 Yunzai；V2 版本 Yunzai 仅支持迁移至 V3 功能。
 
@@ -18,7 +20,7 @@
     - [x] 登录页：天空气泡底料 + 品牌锁定区 + 三卖点 + 快捷指令提示
     - [x] 品牌插画：荧的二创图（`build/brand/gen-login-art.py` 裁边 + 抠白底 + 导 WebP），方形构图融进背景，登录页与「关于」页共用
 - [x] 主人登录
-    - [x] #荧后台登录（兼容旧指令 #锅巴登录）
+    - [x] #荧后台登录（兼容旧指令 #荧登录）
     - [x] 控制台验证码登录 / 移动端一次性免密链接
 - [x] 配置文件管理（保存即生效，无需重启）
 - [x] 插件管理
@@ -37,10 +39,10 @@
 在云崽根目录下打开终端，运行：
 
 ```bash
-git clone --depth=1 https://github.com/xing1125/guoba-plugin.git ./plugins/Guoba-Plugin/
+git clone --depth=1 https://github.com/xing1125/YingPanel.git ./plugins/YingPanel/
 ```
 
-> 目录名保持 `Guoba-Plugin` 是为了兼容已有部署与配置路径，请勿改成其他名字。
+> 新部署建议使用 `YingPanel` 作为插件目录名；已有部署保留 `Guoba-Plugin` 目录名也可以正常运行（仅作兼容路径）。
 
 #### 第 2 步：安装依赖
 
@@ -49,11 +51,11 @@ git clone --depth=1 https://github.com/xing1125/guoba-plugin.git ./plugins/Guoba
 > 注：如果你不是通过 `pnpm` 安装的云崽，请【**不要**】使用此方式，见方式 2。
 
 ```bash
-pnpm install --filter=guoba-plugin
+pnpm install --filter=ying-panel
 ```
 
 > 注：请务必直接复制上述命令，否则可能出现依赖丢失。
-> `--filter=guoba-plugin` 表示只安装本插件依赖（包名未改，仍为 `guoba-plugin`）。
+> `--filter=ying-panel` 表示只安装本插件依赖（包名为 `ying-panel`）。
 
 ##### 方式 2：采用 npm 或 cnpm
 
@@ -73,7 +75,7 @@ npm install express multer jsonwebtoken better-sqlite3
 
 一般会自动更新；如需手动更新，发送 `#荧后台更新`。
 
-> 注意：本仓库是定制分支，`#荧后台更新` 会从本仓库拉取，而不是上游锅巴仓库。
+> 注意：本仓库是荧后台定制分支，`#荧后台更新` 会从本仓库拉取，而不是上游 Guoba-Plugin 仓库。
 
 # 功能预览
 

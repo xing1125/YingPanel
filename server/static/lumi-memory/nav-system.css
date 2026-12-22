@@ -42,7 +42,7 @@
 :root:root .g-seg__item:active { transform: translateY(0) scale(.97); }
 :root:root .g-seg__item.is-active { font-weight: 500; }
 
-/* 自定义页按钮（她的决定 / 她的一天）激活态：**逐值对齐** Guoba 原生 is-active。
+/* 自定义页按钮（她的决定 / 她的一天）激活态：**逐值对齐** 荧后台原生 is-active。
    A 模式下它们挂在 g-seg 末尾，但不在 Vue 的 active 链里，只能手写。
    2026-12-03 修正：原来浅色用 --nav-ink-soft 浅蓝底 + 蓝字，与原生「白卡底 +
    深字 + 外投影」两套语言，截图反馈"为啥不统一"；且深色那条被浅色规则

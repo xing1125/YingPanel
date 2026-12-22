@@ -1,0 +1,61 @@
+.wrap[data-v-bcfcccc2]{box-shadow:0 0 15px #888;border-radius:10px;width:830px;padding:20px 15px 10px;background-size:100% auto}.change-background[data-v-bcfcccc2]{margin:10px;height:40px;display:flex;align-items:center;justify-content:flex-end}.head-box[data-v-bcfcccc2]{border-radius:15px;padding:10px 20px;position:relative;color:#fff}.head-box[data-v-bcfcccc2]:hover{cursor:pointer}.title[data-v-bcfcccc2]{font-size:50px;font-family:NZBZ,sans-serif;text-shadow:0 0 1px #000,1px 1px 3px rgb(0 0 0 / 90%)}.label[data-v-bcfcccc2]{font-size:16px;text-shadow:0 0 1px #000,1px 1px 3px rgb(0 0 0 / 90%);font-family:Number,微软雅黑,sans-serif}.cont-box[data-v-bcfcccc2]{border-radius:15px;margin-top:20px;margin-bottom:20px;padding:5px 15px;overflow:hidden;box-shadow:0 5px 10px #00000026;position:relative;background:#2b343dcc;font-family:Number,微软雅黑,sans-serif;color:#fff}.help-group[data-v-bcfcccc2]{color:#ceb78b;font-size:18px;font-weight:700;padding:8px 0 5px 10px;cursor:pointer;transition:all .2s}.help-group[data-v-bcfcccc2]:hover{transform-origin:left;color:#fafad2}.help-table[data-v-bcfcccc2]{text-align:center;border-collapse:collapse;margin:5px -10px -10px -15px;border-radius:0 0 10px 10px;display:table;overflow:hidden;width:calc(100% + 30px);color:#fff}.help-table .tr[data-v-bcfcccc2]{display:table-row}.help-table .td[data-v-bcfcccc2]{font-size:14px;display:table-cell;box-shadow:0 0 1px #888 inset;padding:12px 0 12px 50px;line-height:24px;position:relative;width:33.33%;overflow:auto;text-align:left;cursor:pointer;transition:all .2s}.help-table .tr[data-v-bcfcccc2]:nth-child(odd){background:#22293399}.help-table .tr[data-v-bcfcccc2]:nth-child(2n){background:#2229334d}.help-table .tr:last-child .td[data-v-bcfcccc2]{padding-bottom:12px}.help-icon[data-v-bcfcccc2]{width:80px;height:80px;display:block;position:absolute;border-radius:5px;transform:scale(.425) translate(-47px) translateY(-47px);left:6px;top:12px}.help-title[data-v-bcfcccc2]{display:block;color:#d3bc8e;font-size:16px;line-height:24px}.help-desc[data-v-bcfcccc2]{display:block;font-size:13px;line-height:18px;color:#eee}.copyright[data-v-bcfcccc2]{font-size:16px;font-family:Number,sans-serif;text-align:center;color:#fff;position:relative;padding-left:10px;text-shadow:1px 1px 1px #000;margin:10px 0}.version[data-v-bcfcccc2]{font-size:13px;color:#d3bc8e;display:inline-block;padding:0 3px}.active[data-v-bcfcccc2]{background-color:#3983a3;transform:scale(1.02)}.inactive[data-v-bcfcccc2]:hover{background-color:#3983a3;z-index:100}
+
+/* ===== Lumina 帮助菜单 · 荧后台预览同步样式（v1 兜底） ===== */
+.wrap[data-v-bcfcccc2] {
+  width: 870px !important; padding: 14px 14px 8px !important; border-radius: 16px !important;
+  background-color: #061020 !important;
+  background-image:
+    radial-gradient(80% 18% at 10% 0%, rgba(76, 144, 255, .30), rgba(76, 144, 255, 0) 72%),
+    radial-gradient(84% 18% at 46% 100%, rgba(56, 122, 246, .24), rgba(56, 122, 246, 0) 72%),
+    linear-gradient(180deg, rgba(5, 12, 24, .34) 0%, rgba(5, 12, 24, .24) 28%, rgba(5, 12, 24, .32) 66%, rgba(5, 12, 24, .56) 100%),
+    url("../lumi-memory/help-bg.webp"),
+    linear-gradient(180deg, #0a1931 0%, #071426 36%, #050e1c 68%, #040a14 100%) !important;
+  background-size: auto, auto, 100% 100%, cover, 100% 100% !important;
+  background-position: 0 0, 0 0, 0 0, center 28%, 0 0 !important;
+  background-repeat: no-repeat !important;
+  box-shadow: 0 16px 36px -12px rgba(0, 0, 0, .6), 0 0 0 1px rgba(126, 180, 250, .14) !important;
+  counter-reset: hsec;
+}
+.wrap[data-v-bcfcccc2] .change-background { margin: 0 !important; height: 34px !important; }
+.wrap[data-v-bcfcccc2] .head-box {
+  margin: 0 0 2px !important; padding: 12px 16px 11px !important; border-radius: 14px !important;
+  background: rgba(8, 18, 40, .74) !important; border: 1px solid rgba(126, 180, 250, .22) !important; color: #F4F9FF !important;
+}
+.wrap[data-v-bcfcccc2] .head-box .title { font-size: 28px !important; line-height: 1.12 !important; }
+.wrap[data-v-bcfcccc2] .head-box .label { font-size: 11px !important; color: rgba(196, 214, 238, .84) !important; }
+.wrap[data-v-bcfcccc2] .cont-box {
+  margin: 9px 0 0 !important; padding: 0 !important; border-radius: 13px !important;
+  background: rgba(8, 18, 40, .68) !important; border: 1px solid rgba(126, 180, 250, .18) !important;
+  color: #EAF3FF !important;
+}
+.wrap[data-v-bcfcccc2] .help-group {
+  display: flex !important; align-items: center !important; gap: 7px !important;
+  padding: 6px 11px 6px 10px !important; font-size: 13.5px !important; color: #F2F8FF !important;
+  background: rgba(5, 12, 24, .42) !important; border-bottom: 1px solid rgba(126, 180, 250, .13) !important;
+}
+.wrap[data-v-bcfcccc2] .help-group::before {
+  counter-increment: hsec; content: counter(hsec, decimal-leading-zero);
+  font-size: 10px; color: #061020; padding: 1px 5px; border-radius: 5px;
+  background: linear-gradient(180deg, #F7E6B7, #D9B970);
+}
+.wrap[data-v-bcfcccc2] .help-table { margin: 0 !important; width: 100% !important; border-radius: 0 !important; }
+.wrap[data-v-bcfcccc2] .help-table .tr { background: transparent !important; }
+.wrap[data-v-bcfcccc2] .help-table .td {
+  padding: 7px 10px 8px 46px !important; font-size: 11px !important; line-height: 1.4 !important;
+  box-shadow: none !important; border-bottom: 1px solid rgba(126, 180, 250, .085) !important;
+  background: transparent !important; color: #EAF3FF !important;
+}
+.wrap[data-v-bcfcccc2] .help-table .td.empty { visibility: hidden !important; }
+.wrap[data-v-bcfcccc2] .help-icon {
+  width: 34px !important; height: 34px !important; left: 7px !important; top: 8px !important;
+  transform: none !important; background-size: cover !important; border-radius: 7px !important;
+}
+.wrap[data-v-bcfcccc2] .help-title { font-size: 12px !important; line-height: 1.35 !important; color: #F2D99A !important; }
+.wrap[data-v-bcfcccc2] .help-desc { font-size: 10.5px !important; line-height: 1.42 !important; color: rgba(188, 206, 230, .86) !important; }
+.wrap[data-v-bcfcccc2] .copyright {
+  display: block !important; width: fit-content !important; margin: 9px auto 3px !important;
+  padding: 3px 14px !important; font-size: 11.5px !important; color: rgba(206, 222, 244, .84) !important;
+  background: rgba(5, 12, 24, .62) !important; border: 1px solid rgba(150, 190, 255, .18) !important;
+  border-radius: 999px !important; text-shadow: 0 1px 2px rgba(0, 0, 0, .65) !important;
+}
+.wrap[data-v-bcfcccc2] .copyright .version { color: #F2D99A !important; }

@@ -31,7 +31,7 @@ export class FileService extends Service {
   }
 
   _pluginsDir() {
-    // _paths.pluginRoot 指向 Guoba-Plugin 本身；其父目录即 plugins 根
+    // _paths.pluginRoot 指向 YingPanel 本身；其父目录即 plugins 根
     const root = this.pluginsRoot
     if (!root || !fs.existsSync(root)) {
       throw new Error('找不到插件目录')

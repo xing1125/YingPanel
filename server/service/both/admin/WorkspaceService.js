@@ -43,7 +43,7 @@ export class WorkspaceService extends Service {
 
   constructor(app) {
     super(app)
-    // _paths.pluginRoot = .../app/plugins/Guoba-Plugin → 上两级即 app/
+    // _paths.pluginRoot = .../app/plugins/YingPanel → 上两级即 app/
     this.appRoot = path.resolve(_paths.pluginRoot, '..', '..')
     /** @type {Record<string, {label:string, dir:string}>} */
     this.rootsMap = {

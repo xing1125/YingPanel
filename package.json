@@ -1,6 +1,6 @@
 {
-  "name": "guoba-plugin",
-  "version": "2.4.9",
+  "name": "ying-panel",
+  "version": "2.5.0",
   "description": "YingPanel（荧后台）· Yunzai-Bot 后台管理面板。兼容Miao-Yunzai（V3、V4）、TRSS-Yunzai",
   "type": "module",
   "module": "index.js",
@@ -22,9 +22,10 @@
     "multer": "2.1.1"
   },
   "keywords": [
+    "YingPanel",
+    "荧后台",
     "荧",
-    "Guoba",
-    "Guoba-Plugin",
+    "LumiWeb",
     "喵崽",
     "Miao-Yunzai",
     "TRSS-Yunzai",
@@ -34,5 +35,13 @@
     "Genshin"
   ],
   "author": "zolay",
-  "license": "GPL-3.0-or-later"
+  "contributors": [
+    "xing1125"
+  ],
+  "license": "GPL-3.0-or-later",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/xing1125/YingPanel.git"
+  },
+  "homepage": "https://github.com/xing1125/YingPanel#readme"
 }

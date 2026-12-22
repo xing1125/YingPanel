@@ -8,7 +8,7 @@ export {default as ApiController} from '../server/core/ApiController.js'
 
 /** 安装了哪些插件 */
 export const PluginsMap = new Map()
-/** 哪些插件支持Guoba */
+/** 哪些插件支持荧后台（兼容 supportGuoba 协议） */
 export const YingSupportMap = new Map()
 /** git仓库工具类 */
 export const GitRepoMap = new Map()

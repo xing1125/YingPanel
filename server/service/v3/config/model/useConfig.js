@@ -225,7 +225,7 @@ const genshinConfig = {
     // 2026-12-03：移除过时的「米游社设置」卡（key=genshin.mys.set）。
     // 它展示的 cookieDoc/isAutoSign/signTime 零代码读取；真正生效的
     // commentMaxNum/commentSort/newsPermission/activityPermission/defaultSource 等
-    // 由 genshin 插件自己的 Guoba schema（model/guoba/schemas/Config.js）提供。
+    // 由 genshin 插件自己的 荧后台 schema（model/guoba/schemas/Config.js）提供。
     {
       key: 'genshin.mys.pubCk',
       title: '公共Cookie',

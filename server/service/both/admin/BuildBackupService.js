@@ -7,7 +7,7 @@ import {pruneCrossDay, scanBackups, ymd} from '../../../utils/cleanupBuildBackup
  * 构建备份清理
  *
  * 后台每次「重新构建 + 部署」都会留一份整目录备份，一次十几 MB：
- *   · <root>/plugins/Guoba-Plugin/server/static.bak-*   部署前把整个 static 挪走
+ *   · <root>/plugins/YingPanel/server/static.bak-*   部署前把整个 static 挪走
  *   · <root>/guoba-web-fork/dist.old-*                  构建前把旧 dist 挪走
  * 一天改几次界面就能堆到几百 MB，靠人手删永远会忘。
  *

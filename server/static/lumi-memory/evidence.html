@@ -102,7 +102,7 @@ async function load () {
   }
   try {
     const url = '/guoba/api/admin/lumi/memory/evidence?' + new URLSearchParams({ peer, k, v }).toString()
-    // Guoba 主应用把登录态放在 localStorage；这个只读子页带同一个头，避免再登录。
+    // 荧后台主应用把登录态放在 localStorage；这个只读子页带同一个头，避免再登录。
     const token = localStorage.getItem('LUMI__TOKEN__PLAIN') || ''
     const res = await fetch(url, {
       credentials: 'same-origin',

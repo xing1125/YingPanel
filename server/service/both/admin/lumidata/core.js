@@ -459,7 +459,7 @@ export class LumiData {
     'webRead.robots': 'bool',
     'gate.topicFreshMin': 'int',
     // 2026-12-04：扫码门控新增「强制重扫」。不补这里的话，控制台入口改它会被
-    // 白名单静默跳过（锅巴面板那条路能存，两条路行为不一致）。
+    // 白名单静默跳过（荧后台面板那条路能存，两条路行为不一致）。
     'login.forceScan': 'bool',
   }
 

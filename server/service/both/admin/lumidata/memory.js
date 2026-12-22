@@ -608,12 +608,12 @@ export const memory = {
 
     // ── 2026-12-04：记仇账本 / 看法（会变的）/ 通道健康 / 自检（全部只读）──
     // 数据形态跟 core/grudge.js、core/beliefs.js、core/trial.js 对齐，
-    // 衰减与三档判定在这里重算（Guoba 进程读不到 lumi 的模块，只读文件）。
+    // 衰减与三档判定在这里重算（YingPanel 进程读不到 lumi 的模块，只读文件）。
     const extras = this._lumiExtras(dir)
 
     // ── 成长曲线（2026-12-06）：本周 vs 上周的信号率对比 ──
     // "学了"不等于"改了"。学习的最终证据只能是行为变化：套话率/过短率/复读率随时间下降。
-    // 与 core/quality.js 的 summary.trend 同口径（Guoba 进程读不到 lumi 模块，这里重算）。
+    // 与 core/quality.js 的 summary.trend 同口径（YingPanel 进程读不到 lumi 模块，这里重算）。
     const nowT = Date.now()
     const rateOf = (rs) => {
       const m = rs.length

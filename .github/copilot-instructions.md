@@ -1,8 +1,8 @@
-# Copilot 编码指南 — Guoba-Plugin（荧插件）
+# Copilot 编码指南 — YingPanel（荧后台，基于 Guoba-Plugin 二次开发）
 
 ## 项目概述
 
-Guoba-Plugin 是 Yunzai-Bot（云崽机器人）的后台管理面板插件，提供基于 Web 的配置管理、插件管理和机器人控制功能。项目使用纯 JavaScript（ES Modules），运行在 Node.js 环境中，兼容 Miao-Yunzai V3/V4 和 TRSS-Yunzai。
+YingPanel（荧后台）是 Yunzai-Bot（云崽机器人）的后台管理面板插件（基于 Guoba-Plugin 二次开发），提供基于 Web 的配置管理、插件管理和机器人控制功能。项目使用纯 JavaScript（ES Modules），运行在 Node.js 环境中，兼容 Miao-Yunzai V3/V4 和 TRSS-Yunzai。
 
 ## 技术栈
 
@@ -18,10 +18,10 @@ Guoba-Plugin 是 Yunzai-Bot（云崽机器人）的后台管理面板插件，�
 ## 项目结构
 
 ```
-guoba-plugin/
+YingPanel/
 ├── index.js              # 主入口，检测平台版本并加载适配器
 ├── main.js               # alemonjs 框架入口（备用）
-├── guoba.support.js      # 插件元数据、配置模式定义
+├── guoba.support.js      # 插件元数据、配置模式定义（沿用 supportGuoba 兼容协议文件名）
 ├── package.json          # 依赖与 ES Module 配置
 │
 ├── adapter/              # Yunzai 版本适配层（V2/V3/V4）
@@ -72,19 +72,19 @@ guoba-plugin/
 
 ```javascript
 // 使用路径别名导入
-import { autowired, Result } from '#guoba.framework'
-import { cfg, Constant, _paths } from '#guoba.platform'
-import { getAllWebAddress } from '#guoba.utils'
-import { ApiController } from '#guoba.platform'
+import { autowired, Result } from '#ying.framework'
+import { cfg, Constant, _paths } from '#ying.platform'
+import { getAllWebAddress } from '#ying.utils'
+import { ApiController } from '#ying.platform'
 ```
 
 **路径别名映射：**
-- `#guoba.platform` → `./models/platform.js`（路径、配置、常量等）
-- `#guoba.utils` → `./models/utils.js`（工具函数）
-- `#guoba.libs` → `./models/libs.js`（库的再导出）
-- `#guoba.adapter` → `./adapter/index.js`（适配器层）
-- `#guoba.framework` → `./framework/index.js`（框架核心组件）
-- `#guoba.framework.utils` → `./framework/src/utils/common.js`
+- `#ying.platform` → `./models/platform.js`（路径、配置、常量等）
+- `#ying.utils` → `./models/utils.js`（工具函数）
+- `#ying.libs` → `./models/libs.js`（库的再导出）
+- `#ying.adapter` → `./adapter/index.js`（适配器层）
+- `#ying.framework` → `./framework/index.js`（框架核心组件）
+- `#ying.framework.utils` → `./framework/src/utils/common.js`
 
 ## 核心架构模式
 
@@ -94,15 +94,15 @@ import { ApiController } from '#guoba.platform'
 
 **创建控制器：**
 ```javascript
-import { autowired, Result } from '#guoba.framework'
-import { ApiController } from '#guoba.platform'
+import { autowired, Result } from '#ying.framework'
+import { ApiController } from '#ying.platform'
 
 export class MyController extends ApiController {
   // 依赖注入：使用 autowired() 注入 Service 实例
   myService = autowired('myService')
 
-  constructor(guobaApp) {
-    super('/my-prefix', guobaApp)
+  constructor(yingApp) {
+    super('/my-prefix', yingApp)
   }
 
   // 在此方法中注册路由
@@ -128,8 +128,8 @@ export class MyController extends ApiController {
 
 **创建服务：**
 ```javascript
-import { Service, GuobaError } from '#guoba.framework'
-import { cfg, Constant } from '#guoba.platform'
+import { Service, YingError } from '#ying.framework'
+import { cfg, Constant } from '#ying.platform'
 
 export class MyService extends Service {
   constructor(app) {
@@ -142,7 +142,7 @@ export class MyService extends Service {
 
   async save(name) {
     if (!name) {
-      throw new GuobaError('名称不能为空')
+      throw new YingError('名称不能为空')
     }
     // 保存逻辑
   }
@@ -157,7 +157,7 @@ export class MyService extends Service {
 使用 `autowired()` 函数实现依赖注入，基于 ES6 Proxy 延迟获取实例：
 
 ```javascript
-import { autowired } from '#guoba.framework'
+import { autowired } from '#ying.framework'
 
 // 在类属性中声明，使用 camelCase 服务名（类名首字母小写）
 loginService = autowired('loginService')    // → LoginService 实例
@@ -166,7 +166,7 @@ systemService = autowired('systemService')  // → SystemService 实例
 
 ### 错误处理
 
-- 业务异常：抛出 `GuobaError`，会被自动捕获并转换为 `Result.error(message)`
+- 业务异常：抛出 `YingError`，会被自动捕获并转换为 `Result.error(message)`
 - 响应格式：统一使用 `Result` 类
   - `Result.ok(data, message)` — 成功响应
   - `Result.error(message)` — 错误响应
@@ -186,7 +186,7 @@ await redis.set(key, value, { EX: 3600 })
 await redis.del(key)
 ```
 
-Key 前缀使用 `Constant.REDIS_PREFIX`（值为 `Yz:guoba:`）。
+Key 前缀使用 `Constant.REDIS_PREFIX`（值为 `Yz:Guoba:`，兼容保留）。
 
 ## 全局对象
 
@@ -199,7 +199,7 @@ Yunzai-Bot 运行时提供以下全局对象，无需导入即可使用：
 | `plugin` | 插件基类（`apps/` 目录下的命令类继承此类） |
 | `segment` | 消息段构造工具（如 `segment.image(path)`） |
 | `Bot` / `global.Bot` | 机器人实例 |
-| `Guoba` | 荧插件全局实例 |
+| `Ying` | 荧后台全局实例 |
 
 ## 命令处理（apps/ 目录）
 
@@ -242,7 +242,7 @@ export class MyCommand extends plugin {
 默认配置位于 `defSet/application.yaml`，运行时配置保存在 `config/` 目录（已被 `.gitignore` 忽略）。使用 `cfg` 对象读写配置：
 
 ```javascript
-import { cfg } from '#guoba.platform'
+import { cfg } from '#ying.platform'
 
 // 读取配置
 const city = cfg.get('base.city')
@@ -277,7 +277,7 @@ const secret = cfg.getJwtSecret()
 
 ```bash
 # 推荐（在 Yunzai-Bot 工作区中使用 pnpm）
-pnpm install --filter=guoba-plugin
+pnpm install --filter=ying-panel
 
 # 备选方案
 npm install express multer body-parser jsonwebtoken socket.io
@@ -285,7 +285,7 @@ npm install express multer body-parser jsonwebtoken socket.io
 
 ### 运行方式
 
-此插件不能独立运行，必须作为 Yunzai-Bot 的插件加载。插件安装在 `Yunzai-Bot/plugins/Guoba-Plugin/` 目录下，Yunzai-Bot 启动时自动发现并加载。
+此插件不能独立运行，必须作为 Yunzai-Bot 的插件加载。插件安装在 `Yunzai-Bot/plugins/YingPanel/` 目录下，Yunzai-Bot 启动时自动发现并加载。
 
 默认 Web 管理面板端口：**50831**。
 
@@ -304,7 +304,7 @@ npm install express multer body-parser jsonwebtoken socket.io
 1. **不要修改 `server/static/` 目录** — 这是前端预编译产物，标记为 `linguist-generated`
 2. **`data/` 和 `config/` 目录被 `.gitignore` 忽略** — 运行时生成的数据和配置不应提交
 3. **全局对象依赖 Yunzai-Bot 运行时** — `redis`、`logger`、`plugin`、`segment` 等在独立环境中不可用
-4. **路径别名（`#guoba.*`）是通过 `package.json` 的 `imports` 字段定义的** — 修改别名时需同步更新 `package.json`
+4. **路径别名（`#ying.*`）是通过 `package.json` 的 `imports` 字段定义的** — 修改别名时需同步更新 `package.json`
 5. **`server/static/` 中的静态资源文件使用 Git LFS 管理**（见 `.gitattributes`）
 6. **注释和用户界面文本使用中文**
 7. **许可证为 GPL-3.0-or-later** — 添加的代码需兼容此许可证

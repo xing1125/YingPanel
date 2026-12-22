@@ -1,3 +1,16 @@
+# 2.5.0
+
+品牌去锅巴化：对外品牌全面切换为 YingPanel（荧后台）。
+
+* 仓库更名为 `xing1125/YingPanel`（旧地址由 GitHub 自动跳转）
+* 包名 `guoba-plugin` → `ying-panel`，插件标识、关键字、仓库与帮助链接同步更新
+* README、框架文档、代码注释、界面静态文案中的“锅巴 / Guoba”对外表述替换为荧后台 / YingPanel
+* 保留兼容技术标识：`/guoba` 路由、`Yz:Guoba:` Redis 前缀、`guoba-access-token`、`guoba.support.js` / `supportGuoba()` 跨插件协议、旧指令别名
+* 本项目基于 Guoba-Plugin 二次开发，原始版权与致谢保留
+* 插件配置图标由 `mdi:stove` 调整为 `mdi:flower`（白花 + 金星品牌花）
+* **需重启 Bot 生效**
+
+
 # 2.4.9
 
 新模块「指令统计」：解析 Yunzai 运行日志统计指令使用。
