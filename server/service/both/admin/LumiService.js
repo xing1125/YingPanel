@@ -79,6 +79,86 @@ export class LumiService extends Service {
   /** 群 AI 开启（gate.groups 白名单） */
   setGateGroup(id, enabled) { return this._data.setGateGroup(id, enabled) }
 
+  /** 群话量档位（gate.groupTalk）：群记忆页调节，2 秒热重载 */
+  setGroupTalk(id, value) { return this._data.setGroupTalk(id, value) }
+
+  /** 待确认队列（拿不准就问主人） */
+  questions(opts) { return this._data.questions(opts) }
+
+  /** 回答一条待确认（Phase1：道歉类会转成教训） */
+  async answerQuestion(id, answer) {
+    const q = await import('../../../../../lumi/core/questions.js')
+    return q.answer(id, answer)
+  }
+
+  /** 重建某会话某天的摘要（Phase1：溯源审计不达标会退回逐字摘录） */
+  async rebuildDigest(peer, day) {
+    const digest = await import('../../../../../lumi/core/digest.js')
+    const conf = await import('../../../../../lumi/core/config.js')
+    return digest.rebuildDay(String(peer || ''), String(day || ''), conf.get())
+  }
+
+  /** 批量重建溯源不达标的旧摘要 */
+  async rebuildLowDigest(limit = 20) {
+    const digest = await import('../../../../../lumi/core/digest.js')
+    const conf = await import('../../../../../lumi/core/config.js')
+    return digest.rebuildLow(conf.get(), { limit })
+  }
+
+  /** 事实冲突列表 */
+  factIssues(opts) { return this._data.factIssues(opts) }
+
+  /** 群聊自适应档位建议（Phase2） */
+  talkAdvice(opts) { return this._data.talkAdvice(opts) }
+
+  /** 主动消息质量统计（Phase2） */
+  proactiveQuality(opts) { return this._data.proactiveQuality(opts) }
+
+  /** 记忆注入可视化（Phase3） */
+  injectionLog(opts) { return this._data.injectionLog(opts) }
+
+  /** 老师记忆审计（Phase3） */
+  teacherAudit(opts) { return this._data.teacherAudit(opts) }
+
+  /** 老师主动消息审计（Phase3） */
+  proactiveAudit(opts) { return this._data.proactiveAudit(opts) }
+
+  /** learn 换模型 replay（Phase3） */
+  learnReplay(opts) { return this._data.learnReplay(opts) }
+
+  /** 每日体检日报（Phase3） */
+  healthReport(opts) { return this._data.healthReport(opts) }
+
+  async runHealthReport() {
+    const hr = await import('../../../../../lumi/core/healthReport.js')
+    const conf = await import('../../../../../lumi/core/config.js')
+    return hr.build(conf.get())
+  }
+
+  async runLearnReplay() {
+    const lr = await import('../../../../../lumi/core/learnReplay.js')
+    const conf = await import('../../../../../lumi/core/config.js')
+    return lr.replay(conf.get())
+  }
+
+  async runProactiveAudit() {
+    const tp = await import('../../../../../lumi/core/teacherProactive.js')
+    const conf = await import('../../../../../lumi/core/config.js')
+    return tp.auditProactive(conf.get())
+  }
+
+  async runTeacherAudit() {
+    const ta = await import('../../../../../lumi/core/teacherAudit.js')
+    const conf = await import('../../../../../lumi/core/config.js')
+    return ta.auditMemory(conf.get())
+  }
+
+  /** 裁决事实冲突（keep-old / accept-new / pin） */
+  async resolveFactConflict(peer, target, action) {
+    const profile = await import('../../../../../lumi/core/profile.js')
+    return profile.resolveConflict(String(peer || ''), target || {}, String(action || 'keep-old'))
+  }
+
   /** 好友主动开口（proactive.users） */
   setProactiveUser(id, enabled) { return this._data.setProactiveUser(id, enabled) }
 

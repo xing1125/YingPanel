@@ -112,6 +112,16 @@ export const stats = {
       ratio,
       mode,
       calls: Number(today.calls) || 0,
+      cache: (() => {
+        const cachedTokens = Number(today.cachedTokens) || 0
+        const promptTokens = Number(today.promptTokens) || 0
+        return {
+          cachedTokens,
+          promptTokens,
+          hitCalls: Number(today.hitCalls) || 0,
+          hitRate: promptTokens ? Math.round((cachedTokens / promptTokens) * 1000) / 1000 : 0,
+        }
+      })(),
       models,
       modelsToday,
       tags,
@@ -1058,9 +1068,11 @@ export const stats = {
         cpu: Number(perf.cpu) || 0,
         rssMb: Number(perf.rssMb) || 0,
         heapMb: Number(perf.heapMb) || 0,
+        latency: perf.latency && typeof perf.latency === 'object' ? perf.latency : null,
       } : null,
       todayTokens: usage.used,
       todayCalls: usage.calls,
+      cache: usage.cache,
       ratio: usage.ratio,
       mode: usage.mode,
       peers: peers.length,

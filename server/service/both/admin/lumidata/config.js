@@ -44,6 +44,11 @@ import {MAX_FACTS, MAX_LOOPS, GROUPS, STEPS, MAX_LEVEL, EXTS, DEFAULTS, isObj, m
 
 /** 门面类：基础工具在 core.js，业务方法由各 mixin 模块装配（对外 API 不变） */
 
+// 群话量档位：与 lumi/core/gate.js 的 TALK_LEVELS 同源（后台不 import 插件代码，照抄一份）
+const TALK_LEVELS = { 安静: 0.6, 照旧: 1, 活跃: 1.6, 很活跃: 2.2 }
+const TALK_MULT_MIN = 0.3
+const TALK_MULT_MAX = 3
+
 /** 从 LumiData 拆出的「config」模块：纯方法对象，用 mixin 装到 prototype */
 export const config = {
 
@@ -297,6 +302,65 @@ export const config = {
 
     const backup = this._commitOverride(doc)
     return { id: wid, enabled: !!enabled, list: next, backup }
+  },
+
+  /**
+   * 群话量档位（gate.groupTalk）：后台「群记忆」页调节某个群的随机翻牌倍率。
+   * value = '安静' | '照旧' | '活跃' | '很活跃' | 0.3–3 的数字 | ''（清掉该群，恢复默认）
+   *   - 只动 gate.groupTalk[群号]，其它配置原样保留（YAML Document，注释不丢）
+   *   - 同群写成裸群号或带 @chatroom 的键都能识别，统一写成带 @chatroom 的形式
+   *   - 「照旧」/空值 = 删掉该键（默认就是 ×1，不留冗余配置）
+   *   - 她自己的 selfwill 生效时仍优先于这里（逻辑在 lumi/core/gate.js，后台不覆盖她）
+   * @returns {{id:string, group:string, value:string|number|null, cleared:boolean, backup:string}}
+   */
+  setGroupTalk (rawId, value) {
+    const id = String(rawId ?? '').trim().replace(/^group:/i, '')
+    if (!id) throw new Error('缺少群号')
+    const groupKey = this._groupKey(id)
+    const num = groupKey.split('@')[0]
+
+    const file = path.join(this.dir, 'config.override.yaml')
+    let doc
+    try {
+      doc = fs.existsSync(file)
+        ? YAML.parseDocument(fs.readFileSync(file, 'utf8'))
+        : new YAML.Document({})
+      if (doc.errors?.length) throw new Error(doc.errors[0].message)
+    } catch (err) {
+      throw new Error(`config.override.yaml 解析失败，没敢动：${err.message}`)
+    }
+
+    if (!doc.has('gate') || doc.get('gate') === null) doc.set('gate', doc.createNode({}))
+    let mapNode = doc.getIn(['gate', 'groupTalk'])
+    const mapJson = mapNode && typeof mapNode.toJSON === 'function' ? mapNode.toJSON() : mapNode
+    if (!mapJson || typeof mapJson !== 'object' || Array.isArray(mapJson)) {
+      doc.setIn(['gate', 'groupTalk'], doc.createNode({}))
+      mapNode = doc.getIn(['gate', 'groupTalk'])
+    }
+    // 先删掉同群的旧键（可能是不带 @chatroom 的写法）
+    const cur = typeof mapNode?.toJSON === 'function' ? mapNode.toJSON() : {}
+    for (const k of Object.keys(cur || {})) {
+      if (String(k).split('@')[0] === num) doc.deleteIn(['gate', 'groupTalk', k])
+    }
+
+    let saved = null
+    const raw = typeof value === 'number' ? value : String(value ?? '').trim()
+    if (raw !== '' && raw !== '照旧' && raw !== '默认') {
+      if (typeof raw === 'number' || /^\d+(\.\d+)?$/.test(raw)) {
+        const n = Number(raw)
+        if (!Number.isFinite(n)) throw new Error('倍率不是数字')
+        saved = Math.round(Math.min(TALK_MULT_MAX, Math.max(TALK_MULT_MIN, n)) * 100) / 100
+        doc.setIn(['gate', 'groupTalk', groupKey], saved)
+      } else if (Object.prototype.hasOwnProperty.call(TALK_LEVELS, raw)) {
+        saved = raw
+        doc.setIn(['gate', 'groupTalk', groupKey], raw)
+      } else {
+        throw new Error('认不出的档位：只支持 安静/照旧/活跃/很活跃 或 0.3–3 的倍率')
+      }
+    }
+
+    const backup = this._commitOverride(doc)
+    return { id: groupKey, group: num, value: saved, cleared: saved === null, backup }
   },
 
 }

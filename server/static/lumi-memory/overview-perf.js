@@ -16,7 +16,7 @@
   }
 
   var timer = null
-  function render (perf) {
+  function render (perf, cache) {
     var card = document.querySelector('[data-perf-card]')
     if (!card) return
     var body = card.querySelector('.perf-body')
@@ -34,6 +34,26 @@
       c.append(el('span', 'd', it[0]), el('b', '', it[1]))
       body.append(c)
     })
+    // 2026-12-23：模型调用耗时 P95（按 task）。回答慢了还是读空气拦慢了，这里一眼看清。
+    var lat = perf.latency && typeof perf.latency === 'object' ? perf.latency : null
+    if (lat) {
+      Object.keys(lat).slice(0, 4).forEach(function (k) {
+        var v = lat[k] || {}
+        var c = el('div', '')
+        c.style.cssText = 'display:flex;flex-direction:column;gap:2px'
+        c.append(el('span', 'd', k + ' P95'), el('b', '', Math.round(Number(v.p95) || 0) + ' ms'))
+        c.title = '最近 ' + (Number(v.n) || 0) + ' 次 · P50 ' + Math.round(Number(v.p50) || 0) + ' ms · 最大 ' + Math.round(Number(v.max) || 0) + ' ms'
+        body.append(c)
+      })
+    }
+    // 2026-12-23：前缀缓存命中率（端点真返回 cached_tokens 才出现，不估算）
+    if (cache && Number(cache.promptTokens) > 0) {
+      var cc = el('div', '')
+      cc.style.cssText = 'display:flex;flex-direction:column;gap:2px'
+      cc.append(el('span', 'd', '前缀缓存'), el('b', '', (Math.round(Number(cache.hitRate) * 1000) / 10) + '%'))
+      cc.title = '今日命中 ' + Number(cache.cachedTokens) + ' / 输入 ' + Number(cache.promptTokens) + ' token · 命中 ' + Number(cache.hitCalls) + '/' + Number(cache.calls) + ' 次'
+      body.append(cc)
+    }
   }
 
   async function pull () {
@@ -45,8 +65,8 @@
         headers: token ? { 'guoba-access-token': token } : {}
       })
       var json = await res.json()
-      var perf = (json.result || json.data || {}).perf
-      render(perf)
+      var result = json.result || json.data || {}
+      render(result.perf, result.cache)
     } catch { /* 后台没起时静默 */ }
   }
 
@@ -73,7 +93,7 @@
       head.style.cssText = 'display:flex;align-items:baseline;justify-content:space-between;margin-bottom:8px'
       head.append(el('b', 'nm', '运行状态'), el('span', 'd', 'perf.json · 定时快照'))
       var body = el('div', 'perf-body')
-      body.style.cssText = 'display:flex;gap:18px;font-size:13px;color:var(--g-text,inherit)'
+      body.style.cssText = 'display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:var(--g-text,inherit)'
       card.append(head, body)
       host.append(card)
       // 防泄漏：卡片被 Vue 移除后重挂会走到这里，旧的 interval 必须先清掉，

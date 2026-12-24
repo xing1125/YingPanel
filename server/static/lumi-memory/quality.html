@@ -44,6 +44,7 @@
   <div id="beliefBox"></div>
   <div id="learnBox"></div>
   <div id="growthBox"></div>
+  <div id="imaginationBox"></div>
   <div id="biliBox"></div>
   <div id="teacherBox"></div>
   <div id="profileBox"></div>
@@ -346,7 +347,7 @@ function renderAll () {
     lxbox.append(el('div', 'section-title', `表达经验 · 亲教 ${lt.length} 句 · 原则 ${lp.length} 条 · 经验 ${le.length} 条 · 改稿率 ${editRate}%`))
     const wrap = el('div', 'table-wrap')
     const table = el('table')
-    const hr = el('tr'); for (const h of ['级别', '做法', '别什么', '场景', '把握', '证据', '注入', '几天前']) hr.append(el('th', '', h))
+    const hr = el('tr'); for (const h of ['级别', '做法', '别什么', '场景', '把握', '赢/输', '证据', '注入', '几天前']) hr.append(el('th', '', h))
     const thead = el('thead'); thead.append(hr); table.append(thead)
     const tb = el('tbody')
     // 主人亲口教的排最前：它不是"猜出来的规律"，是明确指令，也是最该被看见的那几条。
@@ -357,6 +358,7 @@ function renderAll () {
       tr.append(el('td', 'muted', '—'))
       tr.append(el('td', 'muted', '情境命中才用'))
       tr.append(tagCell('ok', '0.95'))
+      tr.append(el('td', 'mono muted', '—'))
       tr.append(el('td', 'mono muted', '—'))
       tr.append(el('td', 'mono', String(x.hits)))
       tr.append(el('td', 'mono muted', `${x.days}天`))
@@ -369,6 +371,7 @@ function renderAll () {
       tr.append(el('td', 'muted', '—'))
       tr.append(el('td', 'muted', '全局'))
       tr.append(tagCell(x.confidence >= 0.8 ? 'ok' : 'warn', String(x.confidence)))
+      tr.append(tagCell(Number(x.losses) > Number(x.wins) ? 'warn' : 'muted', `${Number(x.wins) || 0}/${Number(x.losses) || 0}`))
       tr.append(el('td', 'mono', String(x.count)))
       tr.append(el('td', 'mono muted', '—'))
       tr.append(el('td', 'mono muted', `${x.days}天`))
@@ -381,13 +384,14 @@ function renderAll () {
       tr.append(el('td', 'muted', x.anti ? '别' + x.anti : '—'))
       tr.append(el('td', 'q-cell muted', x.scene || '—'))
       tr.append(tagCell(x.confidence >= 0.6 ? 'ok' : 'warn', String(x.confidence)))
+      tr.append(tagCell(Number(x.losses) > Number(x.wins) ? 'warn' : 'muted', `${Number(x.wins) || 0}/${Number(x.losses) || 0}`))
       tr.append(el('td', 'mono', String(x.evidence)))
       tr.append(el('td', 'mono', String(x.hits)))
       tr.append(el('td', 'mono muted', `${x.days}天`))
       tb.append(tr)
     }
     table.append(tb); wrap.append(table); lxbox.append(wrap)
-    const mline = `看过 ${turns} 轮 · ${edited} 轮被改稿 · 学到 ${Number(lm.created) || 0} 条（合并 ${Number(lm.merged) || 0} 次）· 压成原则 ${Number(lm.promoted) || 0} 条 · 注入 ${Number(lm.reuse) || 0} 次 · 没认出的改稿 ${Number(lm.noSignal) || 0} 次 · 主人教过 ${Number(lm.taught) || lt.length} 次`
+    const mline = `看过 ${turns} 轮 · ${edited} 轮被改稿 · 学到 ${Number(lm.created) || 0} 条（合并 ${Number(lm.merged) || 0} 次）· 压成原则 ${Number(lm.promoted) || 0} 条 · 注入 ${Number(lm.reuse) || 0} 次 · 结果反馈 ${Number(lm.wins) || 0} 赢 / ${Number(lm.losses) || 0} 输 · 没认出的改稿 ${Number(lm.noSignal) || 0} 次 · 主人教过 ${Number(lm.taught) || lt.length} 次`
     const tip = el('div', 'small muted', mline + '。亲教 = 主人明确说过的「这种情形要这么回」，把握 0.95、只在情境对得上时注入；原则是"≥3 次同类改稿"压出来的表达习惯，全局生效；经验是单次记录，情境命中才带。')
     tip.style.marginTop = '6px'; lxbox.append(tip)
 
@@ -395,6 +399,17 @@ function renderAll () {
     // 她的稿子能不能改、往哪儿改，是主人的事；这里只负责把问题摆出来。
     // 成长曲线（2026-12-06）：本周 vs 上周的信号率。"学了"不等于"改了"——
     // 学习的最终证据只能是行为变化。trend 为空（没数据/刚上线）整块不出现。
+    // 走神（2026-12-23）：最近一条胡思乱想（只是瞎想，不是真事）
+    {
+      const ib = $('imaginationBox'); ib.innerHTML = ''
+      const im = d.imagination && typeof d.imagination === 'object' ? d.imagination : null
+      if (im && Number(im.count) > 0) {
+        ib.append(el('div', 'section-title', `走神 · 想过 ${Number(im.count) || 0} 次${im.active ? ' · 最近 6 小时有一条' : ' · 已淡出'}`))
+        const line = el('div', 'small', im.lastText || '')
+        line.style.marginTop = '6px'
+        ib.append(line)
+      }
+    }
     const tr = d.trend && typeof d.trend === 'object' ? d.trend : {}
     if (tr.thisWeek && tr.lastWeek) {
       const gb = $('growthBox'); gb.innerHTML = ''

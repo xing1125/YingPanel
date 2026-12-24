@@ -72,6 +72,24 @@ export default class LumiController extends ApiController {
     this.get('/memory', this.memory)
     this.get('/memory/evidence', this.memoryEvidence)
     this.get('/memory/groups', this.memoryGroups)
+    this.post('/memory/group-talk', this.setGroupTalk)
+    this.get('/memory/questions', this.memoryQuestions)
+    this.post('/memory/question-answer', this.answerQuestion)
+    this.post('/memory/digest-rebuild', this.digestRebuild)
+    this.post('/memory/digest-rebuild-low', this.digestRebuildLow)
+    this.get('/memory/fact-issues', this.factIssues)
+    this.post('/memory/fact-resolve', this.factResolve)
+    this.get('/memory/talk-advice', this.talkAdvice)
+    this.get('/memory/proactive-quality', this.proactiveQuality)
+    this.get('/memory/injection-log', this.injectionLog)
+    this.get('/memory/teacher-audit', this.teacherAudit)
+    this.post('/memory/teacher-audit-run', this.teacherAuditRun)
+    this.get('/memory/proactive-audit', this.proactiveAudit)
+    this.post('/memory/proactive-audit-run', this.proactiveAuditRun)
+    this.get('/memory/learn-replay', this.learnReplay)
+    this.post('/memory/learn-replay-run', this.learnReplayRun)
+    this.get('/memory/health-report', this.healthReport)
+    this.post('/memory/health-report-run', this.healthReportRun)
     this.get('/memory/recall', this.memoryRecall)
     this.get('/memory/styles', this.memoryStyles)
     this.get('/memory/who', this.memoryWho)
@@ -198,6 +216,231 @@ export default class LumiController extends ApiController {
       return Result.ok(this.lumiService.memoryGroups())
     } catch (e) {
       return Result.error(`读取群记忆失败：${e?.message || e}`)
+    }
+  }
+
+  /**
+   * 群话量档位（gate.groupTalk）：群记忆页按群调节随机翻牌倍率。
+   * 只动 config.override.yaml 的 gate.groupTalk；lumi watchFile 2 秒内热重载，不用重启。
+   * 她自己的 selfwill 生效时仍以她为准（lumi/core/gate.js 里的优先级，这里不碰）。
+   */
+  async setGroupTalk(req) {
+    const id = String(req.body?.id ?? '').trim()
+    const value = req.body?.value
+    if (!id) return Result.error('缺少群号')
+    if (!this._rateLimit(req, 'lumi.group.talk', 30)) return Result.error('操作过于频繁，请稍后再试')
+    try {
+      this._audit(req, 'lumi.group.talk', id, JSON.stringify(value ?? ''))
+      const data = this.lumiService.setGroupTalk(id, value)
+      const tip = data.cleared ? '已恢复默认（照旧 ×1.0）' : `群档位已设为「${data.value}」`
+      return Result.ok(data, `${tip}，2 秒内生效`)
+    } catch (e) {
+      return Result.error(`保存失败：${e?.message || e}`)
+    }
+  }
+
+  /** 「拿不准就问主人」待确认队列（Phase1，只读） */
+  async memoryQuestions(req) {
+    try {
+      const status = String(req.query?.status ?? 'open').trim() || 'open'
+      return Result.ok(this.lumiService.questions({ status, limit: 50 }))
+    } catch (e) {
+      return Result.error(`读取失败：${e?.message || e}`)
+    }
+  }
+
+  /** 回答一条待确认（Phase1）：POST { id, answer }；道歉类会记成教训 */
+  async answerQuestion(req) {
+    const id = Number(req.body?.id)
+    const answer = String(req.body?.answer ?? '').trim()
+    if (!Number.isInteger(id) || id <= 0) return Result.error('缺少 id')
+    if (!answer) return Result.error('回答不能为空')
+    if (!this._rateLimit(req, 'lumi.question.answer', 30)) return Result.error('操作过于频繁，请稍后再试')
+    try {
+      this._audit(req, 'lumi.question.answer', String(id), answer.slice(0, 80))
+      const r = await this.lumiService.answerQuestion(id, answer)
+      return Result.ok(r, r.lesson ? '已记下，并学成教训' : '已记下')
+    } catch (e) {
+      return Result.error(`保存失败：${e?.message || e}`)
+    }
+  }
+
+  /** 重建某会话某天的摘要（Phase1）：POST { peer, day }；走溯源审计，不达标退回逐字摘录 */
+  async digestRebuild(req) {
+    const peer = String(req.body?.peer ?? '').trim()
+    const day = String(req.body?.day ?? '').trim()
+    if (!peer || !/^\d{8}$/.test(day)) return Result.error('参数不对：需要 peer 和 8 位日期 day')
+    if (!/^(private|group):/.test(peer)) return Result.error('peer 格式不对')
+    if (!this._rateLimit(req, 'lumi.digest.rebuild', 20)) return Result.error('操作过于频繁，请稍后再试')
+    try {
+      this._audit(req, 'lumi.digest.rebuild', `${peer}/${day}`, '')
+      const r = await this.lumiService.rebuildDigest(peer, day)
+      const tip = r.audit?.fallback ? '摘要不可靠，已退回逐字摘录' : `摘要已重建（溯源覆盖 ${Math.round((r.audit?.coverage ?? 0) * 100)}%）`
+      return Result.ok(r, tip)
+    } catch (e) {
+      return Result.error(`重建失败：${e?.message || e}`)
+    }
+  }
+
+  /** 批量重建低覆盖旧摘要（Phase1 尾巴）：POST { limit? }，默认 20 条上限 */
+  async digestRebuildLow(req) {
+    const limit = Math.max(1, Math.min(30, Number(req.body?.limit) || 20))
+    if (!this._rateLimit(req, 'lumi.digest.rebuildlow', 6)) return Result.error('操作过于频繁，请稍后再试（批量重建很慢/费 token）')
+    try {
+      this._audit(req, 'lumi.digest.rebuildlow', String(limit), '')
+      const r = await this.lumiService.rebuildLowDigest(limit)
+      return Result.ok(r, `批量重建：尝试 ${r.tried}，通过 ${r.ok}，退回摘录 ${r.fallback}，失败 ${r.failed}`)
+    } catch (e) {
+      return Result.error(`批量重建失败：${e?.message || e}`)
+    }
+  }
+
+  /** 老师记忆审计结果（Phase3，只读） */
+  async teacherAudit(req) {
+    try {
+      return Result.ok(this.lumiService.teacherAudit({ limit: 6 }))
+    } catch (e) {
+      return Result.error(`读取失败：${e?.message || e}`)
+    }
+  }
+
+  /** 手动触发一次老师记忆审计（调异源老师端点，较慢） */
+  async teacherAuditRun(req) {
+    if (!this._rateLimit(req, 'lumi.teacher.audit', 6)) return Result.error('操作过于频繁，请稍后再试')
+    try {
+      this._audit(req, 'lumi.teacher.audit', 'manual', '')
+      const r = await this.lumiService.runTeacherAudit()
+      if (!r?.ok) if (r?.why) return Result.error(`没审成：${r.why}`)
+      if (r?.found > 0) return Result.ok(r, `老师发现 ${r.found} 条可疑（只报告，不改记忆）`)
+      return Result.ok(r, '老师审了一遍，没发现明显问题')
+    } catch (e) {
+      return Result.error(`审计失败：${e?.message || e}`)
+    }
+  }
+
+  /** 老师主动消息审计结果（Phase3，只读） */
+  async proactiveAudit(req) {
+    try {
+      return Result.ok(this.lumiService.proactiveAudit({ limit: 4 }))
+    } catch (e) {
+      return Result.error(`读取失败：${e?.message || e}`)
+    }
+  }
+
+  /** 手动触发一次老师主动消息审计 */
+  async proactiveAuditRun(req) {
+    if (!this._rateLimit(req, 'lumi.teacher.proaudit', 6)) return Result.error('操作过于频繁，请稍后再试')
+    try {
+      this._audit(req, 'lumi.teacher.proaudit', 'manual', '')
+      const r = await this.lumiService.runProactiveAudit()
+      if (!r?.ok && r?.why) return Result.error(`没审成：${r.why}`)
+      if (r?.suspect > 0) return Result.ok(r, `老师看了 ${r.count} 条主动消息，挑出 ${r.suspect} 条可疑`)
+      return Result.ok(r, `老师看了 ${r.count} 条主动消息，没发现明显问题`)
+    } catch (e) {
+      return Result.error(`审计失败：${e?.message || e}`)
+    }
+  }
+
+  /** learn 换模型 replay 结果（Phase3，只读） */
+  async learnReplay(req) {
+    try {
+      return Result.ok(this.lumiService.learnReplay({ limit: 4 }))
+    } catch (e) {
+      return Result.error(`读取失败：${e?.message || e}`)
+    }
+  }
+
+  /** 手动触发一次 learn 换模型 replay */
+  async learnReplayRun(req) {
+    if (!this._rateLimit(req, 'lumi.teacher.learnreplay', 6)) return Result.error('操作过于频繁，请稍后再试')
+    try {
+      this._audit(req, 'lumi.teacher.learnreplay', 'manual', '')
+      const r = await this.lumiService.runLearnReplay()
+      if (!r?.ok && r?.why) return Result.error(`没跑成：${r.why}`)
+      if (r?.disagree > 0) return Result.ok(r, `老师复核 ${r.total} 条，${r.disagree} 条不同意（只报告，不改她的经验）`)
+      return Result.ok(r, `老师复核 ${r.total} 条，都同意`)
+    } catch (e) {
+      return Result.error(`replay 失败：${e?.message || e}`)
+    }
+  }
+
+  /** 每日体检日报（Phase3，只读） */
+  async healthReport(req) {
+    try {
+      return Result.ok(this.lumiService.healthReport({ limit: 7 }))
+    } catch (e) {
+      return Result.error(`读取失败：${e?.message || e}`)
+    }
+  }
+
+  /** 手动生成一份体检日报（只读数据、不调模型） */
+  async healthReportRun(req) {
+    if (!this._rateLimit(req, 'lumi.health.report', 6)) return Result.error('操作过于频繁，请稍后再试')
+    try {
+      this._audit(req, 'lumi.health.report', 'manual', '')
+      const r = await this.lumiService.runHealthReport()
+      return Result.ok(r, `体检日报已生成：${r.errors} 错 / ${r.warns} 警告`)
+    } catch (e) {
+      return Result.error(`生成失败：${e?.message || e}`)
+    }
+  }
+
+  /** 记忆注入可视化（Phase3，只读）：最近 N 轮 prompt 带进了哪些块、哪些被预算裁了 */
+  async injectionLog(req) {
+    try {
+      return Result.ok(this.lumiService.injectionLog({
+        limit: Number(req.query?.limit) || 8,
+        peer: String(req.query?.peer ?? '').trim()
+      }))
+    } catch (e) {
+      return Result.error(`读取失败：${e?.message || e}`)
+    }
+  }
+
+  /** 主动消息质量（Phase2，只读）：近 N 天主动消息发出后 60 分钟内有没有人理 */
+  async proactiveQuality(req) {
+    try {
+      return Result.ok(this.lumiService.proactiveQuality({
+        days: Number(req.query?.days) || 14,
+        windowMin: Number(req.query?.windowMin) || 60
+      }))
+    } catch (e) {
+      return Result.error(`读取失败：${e?.message || e}`)
+    }
+  }
+
+  /** 群话量档位建议（Phase2，只读）：近 7 天翻牌→接话率 */
+  async talkAdvice(req) {
+    try {
+      return Result.ok(this.lumiService.talkAdvice({ days: Number(req.query?.days) || 7 }))
+    } catch (e) {
+      return Result.error(`读取失败：${e?.message || e}`)
+    }
+  }
+
+  /** 事实冲突/知识更新列表（只读） */
+  async factIssues(req) {
+    try {
+      return Result.ok(this.lumiService.factIssues({ limit: 30 }))
+    } catch (e) {
+      return Result.error(`读取失败：${e?.message || e}`)
+    }
+  }
+
+  /** 裁决事实冲突（Phase1 尾巴）：POST { peer, k, a, b, action: keep-old|accept-new|pin } */
+  async factResolve(req) {
+    const peer = String(req.body?.peer ?? '').trim()
+    const action = String(req.body?.action ?? '').trim()
+    const target = { k: String(req.body?.k ?? ''), a: String(req.body?.a ?? ''), b: String(req.body?.b ?? '') }
+    if (!peer || !target.k) return Result.error('缺少 peer / k')
+    if (!['keep-old', 'accept-new', 'pin'].includes(action)) return Result.error('action 只支持 keep-old / accept-new / pin')
+    if (!this._rateLimit(req, 'lumi.fact.resolve', 30)) return Result.error('操作过于频繁，请稍后再试')
+    try {
+      this._audit(req, 'lumi.fact.resolve', `${peer}/${target.k}`, action)
+      const r = await this.lumiService.resolveFactConflict(peer, target, action)
+      return Result.ok(r, action === 'accept-new' ? '已采纳新说法' : (action === 'pin' ? '已钉住旧说法' : '已保留旧说法'))
+    } catch (e) {
+      return Result.error(`裁决失败：${e?.message || e}`)
     }
   }
 

@@ -10,6 +10,43 @@
   .g-nums { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
   .g-num { font-size: 12px; color: var(--sub); background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px; }
   .g-num b { color: var(--ink); font-family: var(--mono); }
+  .g-talk { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; font-size: 12px; color: var(--sub); }
+  .g-talk select, .g-talk input { font: inherit; color: var(--ink); background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; }
+  .g-talk input { width: 68px; }
+  .g-talk .g-talk-hint { color: var(--mute); font-size: 11.5px; }
+  .g-digest-row { display: flex; align-items: flex-start; gap: 8px; margin-top: 6px; }
+  .g-digest-row .g-digest { flex: 1; margin-top: 0; }
+  .g-rebuild { flex: none; font: inherit; font-size: 11.5px; color: var(--sub); background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 2px 8px; cursor: pointer; }
+  .g-rebuild:hover { color: var(--ink); border-color: var(--sub); }
+  .g-rebuild:disabled { opacity: .5; cursor: default; }
+  .g-audit-bad { font-size: 11.5px; color: var(--warn, #e8a23a); }
+  .q-card { background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 12px 14px; margin-bottom: 14px; }
+  .q-card h3 { margin: 0 0 8px; font-size: 13px; color: var(--ink); font-weight: 600; }
+  .q-card .q-empty { font-size: 12.5px; color: var(--mute); }
+  .q-item { border-top: 1px solid var(--line); padding: 9px 0; display: flex; flex-direction: column; gap: 5px; }
+  .q-item:first-of-type { border-top: none; }
+  .q-item .q-meta { font-size: 11.5px; color: var(--mute); display: flex; flex-wrap: wrap; gap: 8px; }
+  .q-item .q-text { font-size: 12.5px; color: var(--ink); line-height: 1.5; }
+  .q-item .q-ans { display: flex; flex-wrap: wrap; gap: 6px; }
+  .q-item .q-ans input { flex: 1; min-width: 180px; font: inherit; font-size: 12.5px; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; }
+  .q-item .q-ans button { font: inherit; font-size: 12px; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+  .q-item .q-ans button:hover { border-color: var(--sub); }
+  .i-item { border-top: 1px solid var(--line); padding: 8px 0; font-size: 12.5px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .i-item:first-of-type { border-top: none; }
+  .i-k { color: var(--mute); font-size: 11.5px; }
+  .i-old { color: var(--ink); }
+  .i-new { color: var(--sub); }
+  .i-btns { display: inline-flex; gap: 4px; margin-left: auto; }
+  .i-btns button, .i-low { font: inherit; font-size: 11.5px; color: var(--sub); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 2px 8px; cursor: pointer; }
+  .i-btns button:hover, .i-low:hover { color: var(--ink); border-color: var(--sub); }
+  .i-btns button:disabled, .i-low:disabled { opacity: .5; cursor: default; }
+  .i-upd { font-size: 11.5px; color: var(--mute); line-height: 1.7; }
+  .pq-line { font-size: 12.5px; color: var(--sub); margin: 4px 0 6px; }
+  .pq-line b { color: var(--ink); font-family: var(--mono); }
+  .pq-kind { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+  .pq-chip { font-size: 11.5px; color: var(--sub); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 2px 8px; }
+  .pq-chip b { color: var(--ink); font-family: var(--mono); }
+  .pq-recent { font-size: 11.5px; color: var(--mute); line-height: 1.7; }
 </style>
 <script src="/guoba/lumi-memory/theme-sync.js" defer></script>
 </head>
@@ -25,6 +62,15 @@
   </div>
 
   <div class="stats" id="stats"></div>
+
+  <div class="q-card" id="report"><h3>每日体检日报</h3><div class="q-empty">读取中…</div></div>
+  <div class="q-card" id="questions"><h3>待确认 · 拿不准就问主人</h3><div class="q-empty">读取中…</div></div>
+  <div class="q-card" id="issues"><h3>事实冲突 / 知识更新</h3><div class="q-empty">读取中…</div></div>
+  <div class="q-card" id="proactive"><h3>主动消息质量（近 14 天）</h3><div class="q-empty">读取中…</div></div>
+  <div class="q-card" id="inject"><h3>记忆注入可视化（最近几轮）</h3><div class="q-empty">读取中…</div></div>
+  <div class="q-card" id="taudit"><h3>老师记忆审计（异源对账 · 只报告不改记忆）</h3><div class="q-empty">读取中…</div></div>
+  <div class="q-card" id="paudit"><h3>老师主动消息审计（题材标签 · 可疑检查）</h3><div class="q-empty">读取中…</div></div>
+  <div class="q-card" id="lreplay"><h3>learn 换模型 replay（异源老师复核学到的规矩）</h3><div class="q-empty">读取中…</div></div>
 
   <div class="toolbar">
     <div class="search"><input id="q" type="search" placeholder="搜索群名 / 群 ID…" oninput="render()"></div>
@@ -44,6 +90,7 @@ const $ = (id) => document.getElementById(id)
 const TOKEN_KEY = 'LUMI__TOKEN__PLAIN'
 const GAP_TEXT = { no_raw: '没有原话', no_digest: '没有日摘要', stale_7d: '7 天没动静', no_speaker: '没有发言人' }
 let GROUPS = []
+let ADVICE = {}
 let GAP = 'all'
 
 function fmt (t) {
@@ -77,6 +124,10 @@ async function load () {
     if (!res.ok || json.ok !== true) throw new Error(json.error || json.message || `HTTP ${res.status}`)
     const d = json.result || json.data || {}
     GROUPS = Array.isArray(d.groups) ? d.groups : []
+    try {
+      const adv = await apiGet('/guoba/api/admin/lumi/memory/talk-advice')
+      ADVICE = (adv && adv.groups && typeof adv.groups === 'object') ? adv.groups : {}
+    } catch { ADVICE = {} }
     renderAll(d.summary || {})
   } catch (e) {
     grid.innerHTML = ''
@@ -106,6 +157,412 @@ function renderAll (s) {
   mk('gaps', `有缺口 ${GROUPS.filter((g) => (g.gaps || []).length).length}`)
   mk('ok', `完整 ${GROUPS.filter((g) => !(g.gaps || []).length).length}`)
   render()
+}
+
+const TALK_OPTS = [
+  ['照旧', '照旧 ×1.0（默认）'],
+  ['安静', '安静 ×0.6'],
+  ['活跃', '活跃 ×1.6'],
+  ['很活跃', '很活跃 ×2.2'],
+  ['__custom', '自定义倍率…']
+]
+
+async function saveGroupTalk (g, value) {
+  const token = localStorage.getItem(TOKEN_KEY) || ''
+  const res = await fetch('/guoba/api/admin/lumi/memory/group-talk', {
+    method: 'POST', credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', ...(token ? { 'guoba-access-token': token } : {}) },
+    body: JSON.stringify({ id: g.peer, value })
+  })
+  const json = await res.json().catch(() => ({}))
+  if (!res.ok || json.ok !== true) throw new Error(json.error || json.message || `HTTP ${res.status}`)
+  return json.result
+}
+
+async function rebuildDigest (g) {
+  const token = localStorage.getItem(TOKEN_KEY) || ''
+  const res = await fetch('/guoba/api/admin/lumi/memory/digest-rebuild', {
+    method: 'POST', credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', ...(token ? { 'guoba-access-token': token } : {}) },
+    body: JSON.stringify({ peer: g.peer, day: g.lastDigestDay })
+  })
+  const json = await res.json().catch(() => ({}))
+  if (!res.ok || json.ok !== true) throw new Error(json.error || json.message || `HTTP ${res.status}`)
+  return json.message || '摘要已重建'
+}
+
+function buildTalkBar (g) {
+  const bar = el('div', 'g-talk')
+  bar.append(el('span', '', '群话量档位'))
+  const setting = g.talk && g.talk.groupSetting ? g.talk.groupSetting : null
+  const preset = setting ? setting.level : '照旧'
+  const sel = document.createElement('select')
+  for (const [val, label] of TALK_OPTS) {
+    const o = document.createElement('option')
+    o.value = val; o.textContent = label
+    sel.append(o)
+  }
+  sel.value = TALK_OPTS.some(([v]) => v === preset) ? preset : '__custom'
+  const num = document.createElement('input')
+  num.type = 'number'; num.min = '0.3'; num.max = '3'; num.step = '0.1'
+  num.placeholder = '0.3–3'
+  num.value = preset === '自定义' ? String(setting.factor) : ''
+  num.style.display = sel.value === '__custom' ? '' : 'none'
+  sel.onchange = () => { num.style.display = sel.value === '__custom' ? '' : 'none' }
+  const btn = el('button', 'btn btn-sm', '保存')
+  btn.onclick = async () => {
+    let value = sel.value
+    if (value === '__custom') {
+      const n = Number(num.value)
+      if (!Number.isFinite(n) || n < 0.3 || n > 3) { alert('自定义倍率请填 0.3–3 之间的数字'); return }
+      value = n
+    }
+    btn.disabled = true
+    try { await saveGroupTalk(g, value); await load() }
+    catch (e) { alert('保存失败：' + (e.message || e)); btn.disabled = false }
+  }
+  bar.append(sel, num, btn)
+  bar.append(el('span', 'g-talk-hint', g.talk && g.talk.source === 'self' ? '她自定生效中，档位暂不压她' : '她自定生效时以她为准'))
+  const adv = ADVICE[g.peer]
+  if (adv) {
+    if (adv.enough && adv.suggested) {
+      const same = adv.suggested.level === (adv.current?.level || '照旧')
+      const rateText = adv.rate == null ? '' : `${Math.round(adv.rate * 100)}%`
+      bar.append(el('span', 'g-talk-hint', `建议 ${adv.suggested.level}（近${adv.days}天翻牌 ${adv.sample} 次 · 接话 ${adv.engaged} 次 ${rateText}）`))
+      if (!same && !(adv.current && adv.current.selfActive)) {
+        const b = el('button', 'g-rebuild', '采纳建议')
+        b.title = '把群档位改成建议档位（写 gate.groupTalk，2 秒热重载）'
+        b.onclick = async () => {
+          b.disabled = true
+          try { await saveGroupTalk(g, adv.suggested.level); await load() }
+          catch (e) { alert('保存失败：' + (e.message || e)); b.disabled = false }
+        }
+        bar.append(b)
+      }
+    } else if (adv.sample > 0 || (adv.enough === false && adv.days)) {
+      bar.append(el('span', 'g-talk-hint', adv.reason || `翻牌样本不足（${adv.sample}/8）`))
+    }
+  }
+  return bar
+}
+
+async function apiGet (url) {
+  const token = localStorage.getItem(TOKEN_KEY) || ''
+  const res = await fetch(url, { credentials: 'same-origin', cache: 'no-store', headers: token ? { 'guoba-access-token': token } : {} })
+  const json = await res.json().catch(() => ({}))
+  if (!res.ok || json.ok !== true) throw new Error(json.error || json.message || `HTTP ${res.status}`)
+  return json.result
+}
+
+async function apiPost (url, body) {
+  const token = localStorage.getItem(TOKEN_KEY) || ''
+  const res = await fetch(url, {
+    method: 'POST', credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', ...(token ? { 'guoba-access-token': token } : {}) },
+    body: JSON.stringify(body || {})
+  })
+  const json = await res.json().catch(() => ({}))
+  if (!res.ok || json.ok !== true) throw new Error(json.error || json.message || `HTTP ${res.status}`)
+  return json
+}
+
+async function loadHealthReport () {
+  const box = $('report')
+  if (!box) return
+  try {
+    const r = await apiGet('/guoba/api/admin/lumi/memory/health-report')
+    box.innerHTML = ''
+    box.append(el('h3', '', `每日体检日报${r?.total ? ' · 共 ' + r.total + ' 份' : ''}`))
+    const btn = el('button', 'i-low', '现在生成')
+    btn.onclick = async () => {
+      btn.disabled = true
+      try { const res = await apiPost('/guoba/api/admin/lumi/memory/health-report-run', {}); alert(res.message || '完成'); await loadHealthReport() }
+      catch (e) { alert('生成失败：' + (e.message || e)); btn.disabled = false }
+    }
+    box.append(btn)
+    const items = Array.isArray(r?.items) ? r.items : []
+    if (!items.length) { box.append(el('div', 'q-empty', '还没生成。每天 21:30 自动生成一份（只读、不调模型）。')); return }
+    for (const row of items.slice(0, 2)) {
+      const wrap = el('div', 'pq-recent')
+      wrap.append(el('div', '', `· ${fmt(row.at)} · ${row.level === 'ok' ? '正常' : row.level === 'warn' ? '有警告' : '有错误'}`))
+      for (const line of (row.lines || [])) wrap.append(el('div', '', ' ' + line))
+      box.append(wrap)
+    }
+  } catch (e) {
+    box.innerHTML = ''
+    box.append(el('h3', '', '每日体检日报'), el('div', 'q-empty', '读取失败：' + (e.message || e)))
+  }
+}
+
+async function loadLearnReplay () {
+  const box = $('lreplay')
+  if (!box) return
+  try {
+    const r = await apiGet('/guoba/api/admin/lumi/memory/learn-replay')
+    box.innerHTML = ''
+    box.append(el('h3', '', `learn 换模型 replay（异源老师复核学到的规矩）${r?.total ? ' · 共 ' + r.total + ' 次' : ''}`))
+    const btn = el('button', 'i-low', '现在复核')
+    btn.onclick = async () => {
+      btn.disabled = true; btn.textContent = '老师在看…'
+      try { const res = await apiPost('/guoba/api/admin/lumi/memory/learn-replay-run', {}); alert(res.message || '完成'); await loadLearnReplay() }
+      catch (e) { alert('复核失败：' + (e.message || e)); btn.disabled = false; btn.textContent = '现在复核' }
+    }
+    box.append(btn)
+    const items = Array.isArray(r?.items) ? r.items : []
+    if (!items.length) { box.append(el('div', 'q-empty', '还没复核过。每天 21:00 跟老师日审一起自动跑一次。')); return }
+    for (const row of items.slice(0, 2)) {
+      const wrap = el('div', 'pq-recent')
+      wrap.append(el('div', '', `· ${fmt(row.at)} · 复核 ${row.total || 0} 条 · 同意 ${row.agree || 0} / 不同意 ${row.disagree || 0}（${Math.round((row.agreementRate || 0) * 100)}%）`))
+      for (const it of (row.items || []).slice(0, 5)) {
+        wrap.append(el('div', '', `   不同意：${it.rule || ''}（${it.why || ''}）`))
+      }
+      box.append(wrap)
+    }
+  } catch (e) {
+    box.innerHTML = ''
+    box.append(el('h3', '', 'learn 换模型 replay'), el('div', 'q-empty', '读取失败：' + (e.message || e)))
+  }
+}
+
+async function loadProactiveAudit () {
+  const box = $('paudit')
+  if (!box) return
+  try {
+    const r = await apiGet('/guoba/api/admin/lumi/memory/proactive-audit')
+    box.innerHTML = ''
+    box.append(el('h3', '', `老师主动消息审计（题材标签 · 可疑检查）${r?.total ? ' · 共 ' + r.total + ' 次' : ''}`))
+    const btn = el('button', 'i-low', '现在审一遍')
+    btn.onclick = async () => {
+      btn.disabled = true; btn.textContent = '老师在看…'
+      try { const res = await apiPost('/guoba/api/admin/lumi/memory/proactive-audit-run', {}); alert(res.message || '完成'); await loadProactiveAudit() }
+      catch (e) { alert('审计失败：' + (e.message || e)); btn.disabled = false; btn.textContent = '现在审一遍' }
+    }
+    box.append(btn)
+    const items = Array.isArray(r?.items) ? r.items : []
+    if (!items.length) { box.append(el('div', 'q-empty', '还没审过。每天 21:00 跟老师日审一起自动跑一次。')); return }
+    for (const row of items.slice(0, 2)) {
+      const wrap = el('div', 'pq-recent')
+      const cats = Object.entries(row.byCategory || {}).map(([k, v]) => `${k} ${v}`).join(' · ')
+      wrap.append(el('div', '', `· ${fmt(row.at)} · 看 ${row.count || 0} 条 · 可疑 ${row.suspect || 0} 条${cats ? ' · 题材：' + cats : ''}`))
+      for (const it of (row.items || []).filter((x) => x.verdict === 'suspect').slice(0, 5)) {
+        wrap.append(el('div', '', `   [${it.issue}] ${String(it.text || '').replace(/\n/g, ' ').slice(0, 28)}（${it.why || ''}）`))
+      }
+      box.append(wrap)
+    }
+  } catch (e) {
+    box.innerHTML = ''
+    box.append(el('h3', '', '老师主动消息审计'), el('div', 'q-empty', '读取失败：' + (e.message || e)))
+  }
+}
+
+async function loadTeacherAudit () {
+  const box = $('taudit')
+  if (!box) return
+  try {
+    const r = await apiGet('/guoba/api/admin/lumi/memory/teacher-audit')
+    box.innerHTML = ''
+    const head = el('h3', '', `老师记忆审计（异源对账 · 只报告不改记忆）${r?.total ? ' · 共 ' + r.total + ' 次' : ''}`)
+    box.append(head)
+    const btn = el('button', 'i-low', '现在审一遍')
+    btn.title = '调异源老师端点审一遍最近摘要/原话/问答（可能耗时十几秒）'
+    btn.onclick = async () => {
+      btn.disabled = true
+      btn.textContent = '老师在看…'
+      try {
+        const res = await apiPost('/guoba/api/admin/lumi/memory/teacher-audit-run', {})
+        alert(res.message || '完成')
+        await loadTeacherAudit()
+      } catch (e) { alert('审计失败：' + (e.message || e)); btn.disabled = false; btn.textContent = '现在审一遍' }
+    }
+    box.append(btn)
+    const items = Array.isArray(r?.items) ? r.items : []
+    if (!items.length) { box.append(el('div', 'q-empty', '还没审过。每天 21:00 跟老师日审一起自动跑一次。')); return }
+    for (const row of items.slice(0, 3)) {
+      const wrap = el('div', 'pq-recent')
+      wrap.append(el('div', '', `· ${fmt(row.at)} · 看 ${row.digests || 0} 条摘要 / ${row.pairs || 0} 组问答 · 发现 ${row.found || 0} 条`))
+      for (const it of (row.items || []).slice(0, 6)) {
+        wrap.append(el('div', '', `   [${it.type}] ${it.peer || ''} · ${it.evidence || ''}（${it.why || ''}）`))
+      }
+      if (!(row.items || []).length) wrap.append(el('div', '', '   （没发现明显问题）'))
+      box.append(wrap)
+    }
+  } catch (e) {
+    box.innerHTML = ''
+    box.append(el('h3', '', '老师记忆审计'), el('div', 'q-empty', '读取失败：' + (e.message || e)))
+  }
+}
+
+async function loadInjectionLog () {
+  const box = $('inject')
+  if (!box) return
+  try {
+    const r = await apiGet('/guoba/api/admin/lumi/memory/injection-log?limit=8')
+    box.innerHTML = ''
+    box.append(el('h3', '', `记忆注入可视化 · 最近 ${Math.min(8, r?.items?.length || 0)} 轮 / 共 ${r?.total || 0} 轮`))
+    if (!r || !r.items || !r.items.length) { box.append(el('div', 'q-empty', '还没有 recall-log 记录。')); return }
+    const BLOCK_CN = { recall: '上次联系', timeline: '这几天', past: '往事', old: '旧事', archive: '旧话档案', mood: '心情', selfview: '自我看法', watch: '刷到的', learn: '表达经验', profile: '画像', groupMemory: '群记忆', evidence: '原话证据', imagination: '走神', plan: '日程', world: '房间', relation: '关系', norm: '规范' }
+    for (const it of r.items) {
+      const row = el('div', 'pq-recent')
+      const head = el('div', '')
+      head.append(el('b', '', fmt(it.at)), document.createTextNode(` · ${String(it.peer).replace(/^group:/, '群 ').replace(/^private:/, '私聊 ').slice(0, 18)} · 「${it.q}」`))
+      row.append(head)
+      if (it.kept && it.kept.length) {
+        row.append(el('div', '', '带进 prompt：' + it.kept.map((b) => `${BLOCK_CN[b.name] || b.name} ${b.len}字`).join(' · ')))
+      }
+      if (it.cuts && it.cuts.length) {
+        row.append(el('div', '', '被预算裁掉：' + it.cuts.map((b) => `${BLOCK_CN[b.name] || b.name} ${b.kept}/${b.len}字`).join(' · ')))
+      }
+      if (!(it.kept || []).length && !(it.cuts || []).length) row.append(el('div', '', '（这一轮没有注入额外记忆块）'))
+      box.append(row)
+    }
+  } catch (e) {
+    box.innerHTML = ''
+    box.append(el('h3', '', '记忆注入可视化'), el('div', 'q-empty', '读取失败：' + (e.message || e)))
+  }
+}
+
+async function loadProactiveQuality () {
+  const box = $('proactive')
+  if (!box) return
+  try {
+    const r = await apiGet('/guoba/api/admin/lumi/memory/proactive-quality?days=14')
+    box.innerHTML = ''
+    box.append(el('h3', '', `主动消息质量 · 近 ${r?.days || 14} 天`))
+    if (!r || !r.total) { box.append(el('div', 'q-empty', '近 14 天没有主动消息记录。')); return }
+    const line = el('div', 'pq-line')
+    line.append(document.createTextNode('主动发出 '), el('b', '', String(r.total)), document.createTextNode(' 条 · 有人理 '), el('b', '', String(r.replied)), document.createTextNode(` 条（${Math.round((r.rate || 0) * 100)}%，${r.windowMin} 分钟内有人说话算理）`))
+    box.append(line)
+    const kinds = el('div', 'pq-kind')
+    const KIND_CN = { greet: '早晚安问候', topic: '主动话题', care: '关心', share: '分享', pre: '预告' }
+    for (const k of (r.byKind || [])) {
+      const chip = el('span', 'pq-chip')
+      chip.append(document.createTextNode(`${KIND_CN[k.kind] || k.kind} `), el('b', '', `${k.replied}/${k.sent}`), document.createTextNode(`（${Math.round((k.rate || 0) * 100)}%）`))
+      kinds.append(chip)
+    }
+    box.append(kinds)
+    const rec = el('div', 'pq-recent')
+    for (const x of (r.recent || []).slice(0, 6)) {
+      rec.append(el('div', '', `· ${fmt(x.at)} [${KIND_CN[x.kind] || x.kind}] ${x.replied ? '有人理' : '没理'} · ${String(x.text || '').replace(/\n/g, ' ').slice(0, 36)}`))
+    }
+    if (rec.childNodes.length) box.append(rec)
+  } catch (e) {
+    box.innerHTML = ''
+    box.append(el('h3', '', '主动消息质量'), el('div', 'q-empty', '读取失败：' + (e.message || e)))
+  }
+}
+
+async function loadIssues () {
+  const box = $('issues')
+  if (!box) return
+  try {
+    const r = await apiGet('/guoba/api/admin/lumi/memory/fact-issues')
+    const conflicts = Array.isArray(r?.conflicts) ? r.conflicts : []
+    const updates = Array.isArray(r?.updates) ? r.updates : []
+    box.innerHTML = ''
+    box.append(el('h3', '', `事实冲突 / 知识更新${conflicts.length ? '（' + r.conflictTotal + ' 条冲突待裁决）' : ''}`))
+    if (r?.digestLow > 0) {
+      const b = el('button', 'i-low', `重建低覆盖旧摘要（${r.digestLow} 条）`)
+      b.onclick = async () => {
+        if (!confirm(`将调用模型逐条重建 ${Math.min(20, r.digestLow)} 条低覆盖摘要，可能耗时几十秒，继续？`)) return
+        b.disabled = true
+        try {
+          const res = await apiPost('/guoba/api/admin/lumi/memory/digest-rebuild-low', { limit: 20 })
+          alert(res.message || '完成')
+          await Promise.all([loadIssues(), load()])
+        } catch (e) { alert('批量重建失败：' + (e.message || e)); b.disabled = false }
+      }
+      box.append(b)
+    }
+    if (!conflicts.length) box.append(el('div', 'q-empty', '没有待裁决的事实冲突。'))
+    for (const c of conflicts) {
+      const row = el('div', 'i-item')
+      row.append(el('span', 'i-k', `${c.k} · ${String(c.peer || '').replace(/^person:/, '')} · ${fmt(c.at)}`))
+      row.append(el('span', 'i-old', `旧「${String(c.a || '').slice(0, 40)}」`), el('span', 'i-new', `vs 新「${String(c.b || '').slice(0, 40)}」`))
+      const btns = el('span', 'i-btns')
+      for (const [act, label] of [['keep-old', '保留旧'], ['accept-new', '采纳新'], ['pin', '钉住旧']]) {
+        const bt = el('button', '', label)
+        bt.onclick = async () => {
+          btns.querySelectorAll('button').forEach((x) => { x.disabled = true })
+          try {
+            await apiPost('/guoba/api/admin/lumi/memory/fact-resolve', { peer: c.peer, k: c.k, a: c.a, b: c.b, action: act })
+            await Promise.all([loadIssues(), load()])
+          } catch (e) { alert('裁决失败：' + (e.message || e)); btns.querySelectorAll('button').forEach((x) => { x.disabled = false }) }
+        }
+        btns.append(bt)
+      }
+      row.append(btns)
+      box.append(row)
+    }
+    if (updates.length) {
+      const u = el('div', 'i-upd')
+      u.append(el('div', '', `最近改口（共 ${r.updateTotal} 条）：`))
+      for (const x of updates.slice(0, 6)) {
+        u.append(el('div', '', `· ${fmt(x.at)} ${x.k}：「${String(x.from || '').slice(0, 24)}」→「${String(x.to || '').slice(0, 24)}」`))
+      }
+      box.append(u)
+    }
+  } catch (e) {
+    box.innerHTML = ''
+    box.append(el('h3', '', '事实冲突 / 知识更新'), el('div', 'q-empty', '读取失败：' + (e.message || e)))
+  }
+}
+
+async function loadQuestions () {
+  const box = $('questions')
+  if (!box) return
+  const token = localStorage.getItem(TOKEN_KEY) || ''
+  try {
+    const res = await fetch('/guoba/api/admin/lumi/memory/questions', {
+      credentials: 'same-origin', cache: 'no-store',
+      headers: token ? { 'guoba-access-token': token } : {}
+    })
+    const json = await res.json().catch(() => ({}))
+    if (!res.ok || json.ok !== true) throw new Error(json.error || json.message || `HTTP ${res.status}`)
+    const items = Array.isArray(json.result?.items) ? json.result.items : []
+    box.innerHTML = ''
+    box.append(el('h3', '', `待确认 · 拿不准就问主人${items.length ? '（' + items.length + '）' : ''}`))
+    if (!items.length) { box.append(el('div', 'q-empty', '没有待确认的事。判不准的道歉 / 冲突会出现在这里。')); return }
+    for (const it of items) {
+      const row = el('div', 'q-item')
+      const kindText = it.kind === 'apology' ? '道歉拿不准' : (it.kind || '待确认')
+      row.append(el('div', 'q-meta', `${kindText} · #${it.id}${it.who ? ' · ' + it.who : ''} · ${fmt(it.at)}`))
+      row.append(el('div', 'q-text', `「${String(it.text || '').slice(0, 120)}」${it.guess !== '' && it.guess != null ? `（她猜：${it.guess}）` : ''}`))
+      const bar = el('div', 'q-ans')
+      const inp = document.createElement('input')
+      inp.placeholder = it.kind === 'apology' ? '例：这算真心 / 不算，太敷衍了' : '你的回答…'
+      const btn = el('button', '', '记下')
+      btn.onclick = async () => {
+        const ans = inp.value.trim()
+        if (!ans) return
+        btn.disabled = true
+        try {
+          await answerQuestion(it.id, ans)
+          await loadQuestions()
+        } catch (e) {
+          alert('保存失败：' + (e.message || e))
+          btn.disabled = false
+        }
+      }
+      bar.append(inp, btn)
+      row.append(bar)
+      box.append(row)
+    }
+  } catch (e) {
+    box.innerHTML = ''
+    box.append(el('h3', '', '待确认 · 拿不准就问主人'), el('div', 'q-empty', '读取失败：' + (e.message || e)))
+  }
+}
+
+async function answerQuestion (id, answer) {
+  const token = localStorage.getItem(TOKEN_KEY) || ''
+  const res = await fetch('/guoba/api/admin/lumi/memory/question-answer', {
+    method: 'POST', credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', ...(token ? { 'guoba-access-token': token } : {}) },
+    body: JSON.stringify({ id, answer })
+  })
+  const json = await res.json().catch(() => ({}))
+  if (!res.ok || json.ok !== true) throw new Error(json.error || json.message || `HTTP ${res.status}`)
+  return json.result
 }
 
 function render () {
@@ -144,14 +601,53 @@ function render () {
     add('发言人', g.speakers || 0)
     add('摘要', (g.digestDays || 0) + ' 天')
     if (g.historyMessages) add('旧历史', g.historyMessages)
+    // 2026-12-23：群话量（她定的 selfwill 优先，其次群档位 gate.groupTalk）+ 今日唤醒归因
+    if (g.talk) {
+      const src = g.talk.source === 'self' ? '她定的' : (g.talk.source === 'group' ? '群档位' : '默认')
+      add('话量', g.talk.level + ' ×' + Number(g.talk.factor || 1).toFixed(1) + '（' + src + '）')
+    }
+    if (g.wake) add('今日醒/收', (Number(g.wake.wake) || 0) + '/' + (Number(g.wake.total) || 0))
     card.append(nums)
+    // 2026-12-23：群话量档位调节（只写 gate.groupTalk；她自定的 selfwill 生效时仍以她为准）
+    card.append(buildTalkBar(g))
+    if (g.wake && g.wake.byReason) {
+      const wtags = el('div', 'tags')
+      Object.entries(g.wake.byReason).sort((a, b) => Number(b[1]) - Number(a[1])).slice(0, 6)
+        .forEach(([k, n]) => wtags.append(el('span', 'tag muted', k + ' ' + n)))
+      card.append(wtags)
+    }
 
     if ((g.top || []).length) {
       const tags = el('div', 'tags')
       for (const p of g.top) tags.append(el('span', 'tag muted', `${p.name} ${p.n}`))
       card.append(tags)
     }
-    if (g.lastDigestText) card.append(el('div', 'g-digest', `最近摘要 ${g.lastDigestLabel || ''}：${g.lastDigestText}`))
+    if (g.lastDigestText) {
+      const row = el('div', 'g-digest-row')
+      row.append(el('div', 'g-digest', `最近摘要 ${g.lastDigestLabel || ''}：${g.lastDigestText}`))
+      if (g.lastDigestDay) {
+        const rb = el('button', 'g-rebuild', g.lastDigestAudit && g.lastDigestAudit.fallback ? '重新摘要' : '重建摘要')
+        rb.title = '按当天记录重新生成摘要（走溯源审计，不可靠会退回逐字摘录）'
+        rb.onclick = async () => {
+          rb.disabled = true
+          try {
+            const r = await rebuildDigest(g)
+            alert(r || '摘要已重建')
+            await load()
+          } catch (e) {
+            alert('重建失败：' + (e.message || e))
+            rb.disabled = false
+          }
+        }
+        row.append(rb)
+      }
+      card.append(row)
+      if (g.lastDigestAudit && g.lastDigestAudit.fallback) {
+        card.append(el('div', 'g-audit-bad', '这条摘要没过溯源审计，已退回逐字摘录'))
+      } else if (g.lastDigestAudit && g.lastDigestAudit.ok === false) {
+        card.append(el('div', 'g-audit-bad', `这条摘要溯源覆盖偏低（${Math.round((g.lastDigestAudit.coverage ?? 0) * 100)}%），建议点「重建摘要」`))
+      }
+    }
     if ((g.gaps || []).length) {
       const tags = el('div', 'tags')
       for (const code of g.gaps) {
@@ -162,6 +658,14 @@ function render () {
     grid.append(card)
   }
 }
+loadHealthReport()
+loadQuestions()
+loadIssues()
+loadProactiveQuality()
+loadInjectionLog()
+loadTeacherAudit()
+loadProactiveAudit()
+loadLearnReplay()
 load()
 </script>
 </body>

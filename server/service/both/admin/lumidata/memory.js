@@ -451,6 +451,286 @@ export const memory = {
    *   原话条数、活跃发言人、最近活跃、日摘要覆盖、缺口。
    * 这是“群记忆”单独一栏的数据源，不把群记忆塞进个人事实卡。
    */
+  /** 「拿不准就问主人」待确认队列（2026-12-23 Phase1）：dataDir/questions.json */
+  questions ({ status = 'open', limit = 50 } = {}) {
+    const cfg = this._cfg()
+    const dataDir = this._dataDir(cfg)
+    const j = this._readJson(path.join(dataDir, 'questions.json')) || {}
+    const items = Array.isArray(j.items) ? j.items : []
+    const open = items.filter((x) => x?.status === 'open').length
+    const rows = items
+      .filter((x) => !status || x.status === status)
+      .slice(-Math.max(1, Math.min(200, Number(limit) || 50)))
+      .reverse()
+    return { open, total: items.length, items: rows }
+  },
+
+  /** 每日体检日报（2026-12-24）：dataDir/health-report.jsonl 最近 N 份（只读） */
+  healthReport ({ limit = 7 } = {}) {
+    const cfg = this._cfg()
+    const dataDir = this._dataDir(cfg)
+    const lim = Math.max(1, Math.min(20, Number(limit) || 7))
+    let rows = []
+    try {
+      const txt = fs.readFileSync(path.join(dataDir, 'health-report.jsonl'), 'utf8')
+      rows = txt.split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l) } catch { return null } }).filter(Boolean)
+    } catch { /* 还没生成 */ }
+    return { total: rows.length, items: rows.slice(-lim).reverse() }
+  },
+
+  /** learn 换模型 replay（2026-12-24）：dataDir/learn-replay.jsonl 最近 N 次（只读） */
+  learnReplay ({ limit = 4 } = {}) {
+    const cfg = this._cfg()
+    const dataDir = this._dataDir(cfg)
+    const lim = Math.max(1, Math.min(20, Number(limit) || 4))
+    let rows = []
+    try {
+      const txt = fs.readFileSync(path.join(dataDir, 'learn-replay.jsonl'), 'utf8')
+      rows = txt.split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l) } catch { return null } }).filter(Boolean)
+    } catch { /* 还没跑过 */ }
+    return { total: rows.length, items: rows.slice(-lim).reverse() }
+  },
+
+  /** 老师主动消息审计（2026-12-24）：dataDir/proactive-audit.jsonl 最近 N 次（只读） */
+  proactiveAudit ({ limit = 4 } = {}) {
+    const cfg = this._cfg()
+    const dataDir = this._dataDir(cfg)
+    const lim = Math.max(1, Math.min(20, Number(limit) || 4))
+    let rows = []
+    try {
+      const txt = fs.readFileSync(path.join(dataDir, 'proactive-audit.jsonl'), 'utf8')
+      rows = txt.split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l) } catch { return null } }).filter(Boolean)
+    } catch { /* 还没跑过 */ }
+    return { total: rows.length, items: rows.slice(-lim).reverse() }
+  },
+
+  /** 老师记忆审计（2026-12-24）：dataDir/teacher-audit.jsonl 最近 N 次（只读） */
+  teacherAudit ({ limit = 6 } = {}) {
+    const cfg = this._cfg()
+    const dataDir = this._dataDir(cfg)
+    const lim = Math.max(1, Math.min(20, Number(limit) || 6))
+    let rows = []
+    try {
+      const txt = fs.readFileSync(path.join(dataDir, 'teacher-audit.jsonl'), 'utf8')
+      rows = txt.split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l) } catch { return null } }).filter(Boolean)
+    } catch { /* 还没跑过 */ }
+    return { total: rows.length, items: rows.slice(-lim).reverse() }
+  },
+
+  /**
+   * 记忆注入可视化（2026-12-24 Phase3）：读 recall-log.jsonl 最近 N 轮——
+   * 这一轮 prompt 里带进了哪些块（recall/timeline/mood/watch…）、哪些块被预算裁了。
+   */
+  injectionLog ({ limit = 8, peer = '' } = {}) {
+    const cfg = this._cfg()
+    const dataDir = this._dataDir(cfg)
+    const lim = Math.max(1, Math.min(30, Number(limit) || 8))
+    let rows = []
+    try {
+      const txt = fs.readFileSync(path.join(dataDir, 'recall-log.jsonl'), 'utf8')
+      for (const line of txt.split('\n')) {
+        if (!line) continue
+        let j = null
+        try { j = JSON.parse(line) } catch { continue }
+        if (!j || !j.at) continue
+        if (peer && String(j.peer) !== String(peer)) continue
+        const blocks = Array.isArray(j.blocks) ? j.blocks : []
+        const budget = Array.isArray(j.budget) ? j.budget : []
+        rows.push({
+          at: Number(j.at) || 0,
+          peer: String(j.peer || ''),
+          scene: String(j.scene || ''),
+          q: String(j.q || '').slice(0, 28),
+          kept: blocks.filter((b) => Number(b?.after || 0) > 0).map((b) => ({ name: String(b.name || ''), len: Number(b.after) || 0 })),
+          cuts: budget.filter((b) => b?.cut === true).map((b) => ({ name: String(b.name || ''), len: Number(b.len) || 0, kept: Number(b.kept) || 0 })),
+          budgetLen: budget.reduce((a, b) => a + (Number(b?.kept) || 0), 0)
+        })
+      }
+    } catch { /* 没有日志 */ }
+    const total = rows.length
+    return { total, items: rows.slice(-lim).reverse() }
+  },
+
+  /**
+   * 主动消息质量（2026-12-24 Phase2）：proactive-sent.jsonl 里每条主动消息发出后，
+   * windowMin（默认 60）分钟内对方/群里有没有人说话 = 有人理；按 kind/peer 汇总回复率。
+   */
+  proactiveQuality ({ days = 14, windowMin = 60 } = {}) {
+    const cfg = this._cfg()
+    const dataDir = this._dataDir(cfg)
+    const now = Date.now()
+    const dN = Math.max(1, Math.min(60, Number(days) || 14))
+    const wN = Math.max(5, Math.min(240, Number(windowMin) || 60))
+    const winMs = wN * 60000
+    const from = now - dN * 86400000
+    const sent = []
+    try {
+      const txt = fs.readFileSync(path.join(dataDir, 'proactive-sent.jsonl'), 'utf8')
+      for (const line of txt.split('\n')) {
+        if (!line) continue
+        try { const r = JSON.parse(line); if (r && r.at && r.peer) sent.push(r) } catch { /* 跳过坏行 */ }
+      }
+    } catch { /* 没有发送记录 */ }
+    const recent = sent.filter((r) => Number(r.at) >= from).sort((a, b) => Number(a.at) - Number(b.at))
+
+    const userTimes = new Map()
+    try {
+      const dir = this._historyDir(cfg)
+      for (const name of fs.readdirSync(dir).filter((n) => n.endsWith('.jsonl'))) {
+        let rows = []
+        try {
+          rows = fs.readFileSync(path.join(dir, name), 'utf8').split('\n').filter(Boolean).map((x) => {
+            try { return JSON.parse(x) } catch { return null }
+          }).filter(Boolean)
+        } catch { continue }
+        for (const r of rows) {
+          if (!r || r.role !== 'user' || !r.peer || !r.t) continue
+          const k = String(r.peer)
+          let arr = userTimes.get(k)
+          if (!arr) { arr = []; userTimes.set(k, arr) }
+          arr.push(Number(r.t))
+        }
+      }
+    } catch { /* 没有历史 */ }
+    for (const arr of userTimes.values()) arr.sort((a, b) => a - b)
+
+    const byKind = {}
+    const byPeer = {}
+    let repliedN = 0
+    const rows = []
+    for (const r of recent) {
+      const at = Number(r.at)
+      const arr = userTimes.get(String(r.peer)) || []
+      let lo = 0; let hi = arr.length
+      while (lo < hi) { const mid = (lo + hi) >> 1; if (arr[mid] <= at) lo = mid + 1; else hi = mid }
+      const next = arr[lo]
+      const replied = next != null && next - at <= winMs
+      if (replied) repliedN++
+      const kind = String(r.kind || 'topic')
+      const k = byKind[kind] ?? (byKind[kind] = { kind, sent: 0, replied: 0 })
+      k.sent++; if (replied) k.replied++
+      const pk = String(r.peer)
+      const p = byPeer[pk] ?? (byPeer[pk] = { peer: pk, sent: 0, replied: 0 })
+      p.sent++; if (replied) p.replied++
+      rows.push({ at, peer: pk, kind, replied, waitMin: replied ? Math.round((next - at) / 60000) : null, text: String(r.text || '').slice(0, 60) })
+    }
+    const rate = (x) => (x.sent > 0 ? Math.round((x.replied / x.sent) * 1000) / 1000 : null)
+    for (const x of Object.values(byKind)) x.rate = rate(x)
+    for (const x of Object.values(byPeer)) x.rate = rate(x)
+    return {
+      days: dN,
+      windowMin: wN,
+      now,
+      total: recent.length,
+      replied: repliedN,
+      rate: recent.length ? Math.round((repliedN / recent.length) * 1000) / 1000 : null,
+      byKind: Object.values(byKind).sort((a, b) => b.sent - a.sent),
+      byPeer: Object.values(byPeer).sort((a, b) => b.sent - a.sent).slice(0, 12),
+      recent: rows.slice(-12).reverse()
+    }
+  },
+
+  /**
+   * 群话量档位建议（2026-12-24 Phase2）：翻牌（sample）后 10 分钟内有没有人接话。
+   * 数据：talk-stats.json 近 7 天 { sample, engaged }；样本 ≥8 才给建议，否则「样本不足」。
+   */
+  talkAdvice ({ days = 7 } = {}) {
+    const cfg = this._cfg()
+    const dataDir = this._dataDir(cfg)
+    const ts = this._readJson(path.join(dataDir, 'talk-stats.json')) || {}
+    const win = Math.max(1, Math.min(14, Number(days) || 7))
+    const dk = (t) => { const d = new Date(t); const p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}` }
+    const now = Date.now()
+    const from = dk(now - (win - 1) * 86400000)
+    const agg = {}
+    for (const [num, dmap] of Object.entries(ts.days || {})) {
+      const a = agg[num] ?? (agg[num] = { sample: 0, engaged: 0, total: 0, activeDays: 0 })
+      for (const [day, r] of Object.entries(dmap || {})) {
+        if (day < from) continue
+        a.activeDays++
+        a.sample += Number(r?.sample || 0)
+        a.engaged += Number(r?.engaged || 0)
+        a.total += Number(r?.total || 0)
+      }
+    }
+    const TALK_LEVELS = { 安静: 0.6, 照旧: 1, 活跃: 1.6, 很活跃: 2.2 }
+    const gateCfg = cfg && cfg.gate && typeof cfg.gate === 'object' ? cfg.gate : {}
+    const talkMap = gateCfg.groupTalk && typeof gateCfg.groupTalk === 'object' ? gateCfg.groupTalk : {}
+    const selfDb = this._readJson(path.join(dataDir, 'self-will.json')) || {}
+    const out = {}
+    for (const [num, a] of Object.entries(agg)) {
+      let curLevel = '照旧'
+      for (const [k, v] of Object.entries(talkMap)) {
+        if (String(k).split('@')[0] !== num) continue
+        if (typeof v === 'number') curLevel = '自定义'
+        else { const nm = String(v ?? '').trim(); curLevel = TALK_LEVELS[nm] != null ? nm : '照旧' }
+        break
+      }
+      const swRec = selfDb[`${num}@chatroom`] || selfDb[num] || null
+      const swActive = Boolean(swRec && now < Number(swRec.until || 0))
+      const rate = a.sample > 0 ? a.engaged / a.sample : null
+      const enough = a.sample >= 8
+      let suggested = null
+      let reason = ''
+      if (!enough) {
+        reason = `翻牌样本不足（${a.sample}/8）`
+      } else if (rate < 0.15) { suggested = '安静'; reason = `接话率 ${(rate * 100).toFixed(0)}% 偏低，少开口` } else if (rate < 0.35) { suggested = '照旧'; reason = `接话率 ${(rate * 100).toFixed(0)}%，保持默认` } else if (rate < 0.55) { suggested = '活跃'; reason = `接话率 ${(rate * 100).toFixed(0)}%，可适当多翻牌` } else { suggested = '很活跃'; reason = `接话率 ${(rate * 100).toFixed(0)}%，大家愿意接话` }
+      out[`group:${num}@chatroom`] = {
+        num,
+        days: win,
+        sample: a.sample,
+        engaged: a.engaged,
+        total: a.total,
+        activeDays: a.activeDays,
+        rate: rate == null ? null : Math.round(rate * 1000) / 1000,
+        enough,
+        current: { level: curLevel, factor: TALK_LEVELS[curLevel] ?? 1, selfActive: swActive, selfChoice: swActive ? String(swRec.choice || '照旧') : '' },
+        suggested: suggested ? { level: suggested, factor: TALK_LEVELS[suggested] } : null,
+        reason
+      }
+    }
+    return { days: win, now, groups: out }
+  },
+
+  /** 事实冲突 / 知识更新列表（2026-12-23 Phase1 尾巴）：profile.json 的 conflicts / updates */
+  factIssues ({ limit = 30 } = {}) {
+    const cfg = this._cfg()
+    const dataDir = this._dataDir(cfg)
+    const pf = this._readJson(path.join(dataDir, 'profile.json')) || {}
+    const conflicts = []
+    const updates = []
+    for (const [peer, rec] of Object.entries(pf)) {
+      if (!rec || typeof rec !== 'object') continue
+      for (const c of (Array.isArray(rec.conflicts) ? rec.conflicts : [])) {
+        conflicts.push({ peer, k: String(c?.k ?? ''), a: String(c?.a ?? ''), b: String(c?.b ?? ''), at: Number(c?.at) || 0, reason: String(c?.reason || '') })
+      }
+      for (const u of (Array.isArray(rec.updates) ? rec.updates : [])) {
+        updates.push({ peer, k: String(u?.k ?? ''), from: String(u?.from ?? ''), to: String(u?.to ?? ''), at: Number(u?.at) || 0 })
+      }
+    }
+    conflicts.sort((x, y) => (y.at || 0) - (x.at || 0))
+    updates.sort((x, y) => (y.at || 0) - (x.at || 0))
+    const dg = this._readJson(path.join(dataDir, 'digests.json')) || {}
+    let digestLow = 0
+    let digestTotal = 0
+    for (const rec of Object.values(dg)) {
+      for (const d of (Array.isArray(rec?.days) ? rec.days : [])) {
+        if (!d?.text) continue
+        digestTotal++
+        if (d.audit && d.audit.ok === false && !d.audit.fallback) digestLow++
+      }
+    }
+    const lim = Math.max(1, Math.min(100, Number(limit) || 30))
+    return {
+      conflicts: conflicts.slice(0, lim),
+      updates: updates.slice(0, 12),
+      conflictTotal: conflicts.length,
+      updateTotal: updates.length,
+      digestLow,
+      digestTotal
+    }
+  },
+
   memoryGroups () {
     const cfg = this._cfg()
     const dataDir = this._dataDir(cfg)
@@ -520,6 +800,15 @@ export const memory = {
     }
 
     const now = Date.now()
+    // 2026-12-23：群话量（群档位 + 她自定的 selfwill）与今日唤醒归因（gate-stats.json）。
+    const gateCfg = cfg && cfg.gate && typeof cfg.gate === 'object' ? cfg.gate : {}
+    const talkMap = gateCfg.groupTalk && typeof gateCfg.groupTalk === 'object' ? gateCfg.groupTalk : {}
+    const TALK_LEVELS = { 安静: 0.6, 照旧: 1, 活跃: 1.6, 很活跃: 2.2 }
+    const selfDb = this._readJson(path.join(dataDir, 'self-will.json')) || {}
+    const gs = this._readJson(path.join(dataDir, 'gate-stats.json')) || {}
+    const nowD = new Date(now)
+    const todayStr = nowD.getFullYear() + '-' + String(nowD.getMonth() + 1).padStart(2, '0') + '-' + String(nowD.getDate()).padStart(2, '0')
+    const wakeToday = String(gs.day || '') === todayStr && gs.groups && typeof gs.groups === 'object' ? gs.groups : {}
     const groups = [...byPeer.values()].map((it) => {
       const d = digests[it.peer]?.days
       const digestDays = Array.isArray(d) ? d.filter((x) => x?.text).length : 0
@@ -533,6 +822,32 @@ export const memory = {
       if (!digestDays) gaps.push('no_digest')
       if (it.lastAt && now - it.lastAt > 7 * 86400000) gaps.push('stale_7d')
       if (!it.speakers.size) gaps.push('no_speaker')
+      // 话量：她自己定过（selfwill）就显示她的；没定过显示群档位（gate.groupTalk）；都没有=照旧。
+      const num = String(it.peer).replace(/^group:/, '').split('@')[0]
+      const swKey = String(it.peer).replace(/^group:/, '')
+      const swRec = selfDb[swKey] || selfDb[num] || null
+      const swActive = Boolean(swRec && now < Number(swRec.until || 0))
+      let cfgTalk = null
+      for (const [k, v] of Object.entries(talkMap)) {
+        if (String(k).split('@')[0] !== num) continue
+        if (typeof v === 'number' && Number.isFinite(v)) cfgTalk = { level: '自定义', factor: Math.max(0.3, Math.min(3, v)) }
+        else {
+          const nm = String(v ?? '').trim()
+          cfgTalk = { level: TALK_LEVELS[nm] != null ? nm : '照旧', factor: TALK_LEVELS[nm] || 1 }
+        }
+        break
+      }
+      const talk = swActive
+        ? { source: 'self', level: String(swRec.choice || '照旧'), factor: Number(swRec.mult) || 1, until: Number(swRec.until) || 0 }
+        : cfgTalk
+          ? { source: 'group', level: cfgTalk.level, factor: cfgTalk.factor }
+          : { source: 'default', level: '照旧', factor: 1 }
+      if (swActive) talk.configured = cfgTalk || null
+      // 2026-12-23：群记忆页的档位调节需要知道「群档位现在配的是什么」（不论她是否在生效）
+      talk.groupSetting = cfgTalk ? { level: cfgTalk.level, factor: cfgTalk.factor } : null
+      if (swRec && !swActive) talk.selfExpired = { choice: String(swRec.choice || ''), until: Number(swRec.until) || 0 }
+      const w = wakeToday[num]
+      const wake = w ? { total: Number(w.total) || 0, wake: Number(w.wake) || 0, byReason: w.byReason || {} } : null
       return {
         peer: it.peer,
         name: it.name,
@@ -545,8 +860,12 @@ export const memory = {
         lastAt: it.lastAt,
         digestDays,
         lastDigestLabel: String(lastDigest?.label || ''),
+        lastDigestDay: String(lastDigest?.day || ''),
         lastDigestText: String(lastDigest?.text || '').slice(0, 90),
+        lastDigestAudit: lastDigest?.audit || null,
         gaps,
+        talk,
+        wake,
         sources: [...it.sources]
       }
     }).sort((a, b) => (b.lastAt || 0) - (a.lastAt || 0))
@@ -857,6 +1176,9 @@ export const memory = {
           rule: String(p.rule ?? ''),
           confidence: Number(p.confidence ?? 0),
           count: Number(p.count ?? 0),
+          wins: Number(p.wins) || 0,
+          losses: Number(p.losses) || 0,
+          anti: Array.isArray(p.antiCases) ? p.antiCases.length : 0,
           days: Math.round(Math.max(0, (now - Number(p.at ?? now)) / DAY)),
         })),
       experiences: (Array.isArray(ld.experiences) ? ld.experiences : [])
@@ -871,6 +1193,10 @@ export const memory = {
           confidence: Number(e.confidence ?? 0),
           evidence: Array.isArray(e.evidence) ? e.evidence.length : 0,
           hits: Number(e.hits) || 0,
+          wins: Number(e.wins) || 0,
+          losses: Number(e.losses) || 0,
+          antiCases: Array.isArray(e.antiCases) ? e.antiCases.length : 0,
+          moves: Array.isArray(e.moves) ? e.moves.length : 1,
           days: Math.round(Math.max(0, (now - Number(e.at ?? now)) / DAY)),
         })),
       // 主人亲口教的（2026-12-06）：和差分学的分开列——一个是明确指令，一个是自己猜的规律。
@@ -1038,7 +1364,16 @@ export const memory = {
       }))
     }
 
-    return { grudge, lessons, valuePending, valueLessons, beliefs, trial, selfcheck, learn: learnData, profiles, net: { items: netItems, metrics: netMetrics }, teacher: teacherData }
+    // 走神/胡思乱想（2026-12-23）：只读计数与最近一条（≤80 字），不读种子素材
+    const img = read('imagination.json', {})
+    const imagination = {
+      count: Number(img?.count) || 0,
+      lastAt: Number(img?.lastAt) || 0,
+      lastText: String(img?.last?.text || '').slice(0, 80),
+      active: Boolean(img?.lastAt && now - Number(img.lastAt) <= 6 * 3600000)
+    }
+
+    return { grudge, lessons, valuePending, valueLessons, beliefs, trial, selfcheck, learn: learnData, profiles, net: { items: netItems, metrics: netMetrics }, teacher: teacherData, imagination }
   },
 
   /**
